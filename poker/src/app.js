@@ -5,14 +5,19 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const SYM = ['♠', '♥', '♦', '♣'], STREETS = ['Preflop', 'Flop', 'Turn', 'River'];
 const ACT = { fold: 'TIRA', check: 'PASA', call: 'IGUALA', raise: 'SUBE' };
 const PRESETS = {
-  cash: { count: 6, sb: 0.05, bb: 0.10, ante: 0, stack: 10, levelUp: 0, payouts: '' },
-  mtt: { count: 9, sb: 100, bb: 200, ante: 25, stack: 10000, levelUp: 10, payouts: '50,30,20' },
-  sng: { count: 6, sb: 10, bb: 20, ante: 0, stack: 1500, levelUp: 8, payouts: '65,35' },
-  expresso: { count: 3, sb: 10, bb: 20, ante: 0, stack: 500, levelUp: 5, payouts: '100' }
+  cash: { count: 6, sb: 0.05, bb: 0.10, ante: 0, stack: 10, levelUp: 0, levelMin: 0, payouts: '', levels: '' },
+  expresso: { count: 3, sb: 10, bb: 20, ante: 0, stack: 500, levelUp: 0, levelMin: 1.5, payouts: '100', levels: '' },
+  nitro: { count: 3, sb: 10, bb: 20, ante: 0, stack: 300, levelUp: 0, levelMin: 1, payouts: '100', levels: '' },
+  turbo: { count: 6, sb: 25, bb: 50, ante: 0, stack: 10000, levelUp: 0, levelMin: 5, payouts: '50,30,20', levels: '' },
+  deep: { count: 6, sb: 50, bb: 100, ante: 0, stack: 20000, levelUp: 0, levelMin: 7, payouts: '50,30,20', levels: '' },
+  mtt: { count: 9, sb: 100, bb: 200, ante: 25, stack: 10000, levelUp: 10, levelMin: 0, payouts: '50,30,20', levels: '' },
+  sng: { count: 6, sb: 10, bb: 20, ante: 0, stack: 1500, levelUp: 0, levelMin: 3, payouts: '65,35', levels: '' }
 };
 const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sin almacenamiento */ } };
 let cfg = load('mesaCfg') || { mode: 'cash', tname: '', ...PRESETS.cash, people: [] };
+cfg = { ...(PRESETS[cfg.mode] || PRESETS.cash), ...cfg };
+let saved = load('mesaEstructuras') || {};
 let score = load('mesaScore') || { ok: 0, total: 0 };
 let game = null, hand = null, advice = null, timer = null, feedback = '';
 
@@ -21,7 +26,7 @@ const unitOf = money => money ? 100 : 1;
 const fmtFor = money => v => money ? (v / 100).toFixed(2) + ' €' : v.toLocaleString('es-ES');
 
 /* ---------- Configuración ---------- */
-const FIELDS = ['mode', 'tname', 'count', 'sb', 'bb', 'ante', 'stack', 'levelUp', 'payouts'];
+const FIELDS = ['mode', 'tname', 'count', 'sb', 'bb', 'ante', 'stack', 'levelUp', 'levelMin', 'payouts', 'levels'];
 for (let n = 2; n <= 9; n++) $('count').append(new Option(n, n));
 function person(i) {
   const styles = Object.keys(E.STYLES);
@@ -45,14 +50,36 @@ function renderSetup() {
   }
 }
 FIELDS.forEach(f => $(f).onchange = () => {
-  cfg[f] = ['mode', 'tname', 'payouts'].includes(f) ? $(f).value : Number($(f).value);
+  cfg[f] = ['mode', 'tname', 'payouts', 'levels'].includes(f) ? $(f).value : Number($(f).value);
   if (f === 'mode') { Object.assign(cfg, PRESETS[cfg.mode]); cfg.people.forEach(p => p.stack = ''); }
   renderSetup();
 });
 
+/* ---------- Estructuras propias ---------- */
+function renderSaved() {
+  const sel = $('saved'); sel.textContent = '';
+  sel.append(new Option(Object.keys(saved).length ? 'Elegir…' : 'Aún no has guardado ninguna', ''));
+  Object.keys(saved).forEach(n => sel.append(new Option(n, n)));
+}
+$('save').onclick = () => {
+  const name = (cfg.tname || '').trim();
+  if (!name) return alert('Escribe primero el nombre del torneo.');
+  if (E.parseLevels(cfg.levels) === null) return alert('Revisa los niveles: formato 10/20, 15/30, 100/200/25');
+  const { people, ...data } = cfg;
+  saved[name] = data; store('mesaEstructuras', saved); renderSaved(); $('saved').value = name;
+};
+$('saved').onchange = () => {
+  const data = saved[$('saved').value];
+  if (!data) return;
+  cfg = { ...cfg, ...data }; cfg.people.forEach(p => p.stack = ''); renderSetup();
+};
+
 /* ---------- Partida simulada ---------- */
 function start() {
   const money = cfg.mode === 'cash', u = unitOf(money);
+  const levels = money ? [] : E.parseLevels(cfg.levels);
+  if (levels === null) return alert('Revisa los niveles: formato 10/20, 15/30, 100/200/25');
+  if (levels.length) { cfg.sb = levels[0].sb; cfg.bb = levels[0].bb; cfg.ante = levels[0].ante; }
   if (!(cfg.sb > 0) || !(cfg.bb >= cfg.sb) || !(cfg.stack > 0)) return alert('Revisa las ciegas y la pila inicial.');
   const players = [];
   for (let i = 0; i < cfg.count; i++) {
@@ -61,7 +88,9 @@ function start() {
   }
   game = { money, players, button: (Math.random() * cfg.count) | 0, n: 0, sb: Math.round(cfg.sb * u), bb: Math.round(cfg.bb * u),
     ante: Math.round(cfg.ante * u), buyin: Math.round(cfg.stack * u),
-    payouts: money ? null : cfg.payouts.split(',').map(Number).filter(x => x > 0) };
+    payouts: money ? null : cfg.payouts.split(',').map(Number).filter(x => x > 0),
+    levels, level: 0, t0: Date.now() };
+  game.base = { sb: game.sb, bb: game.bb, ante: game.ante };
   store('mesaCfg', cfg);
   show('play');
   deal();
@@ -70,7 +99,11 @@ function deal() {
   clearTimeout(timer);
   if (game.n) {
     do game.button = (game.button + 1) % game.players.length; while (game.players[game.button].stack <= 0);
-    if (!game.money && cfg.levelUp > 0 && game.n % cfg.levelUp === 0) { game.sb = Math.round(game.sb * 1.5); game.bb = Math.round(game.bb * 1.5); game.ante = Math.round(game.ante * 1.5); }
+    if (!game.money) {
+      game.level = cfg.levelMin > 0 ? Math.floor((Date.now() - game.t0) / (cfg.levelMin * 60000))
+        : cfg.levelUp > 0 ? Math.floor(game.n / cfg.levelUp) : 0;
+      Object.assign(game, E.levelAt(game.base, game.levels, game.level));
+    }
   }
   if (game.money) for (const p of game.players) if (p.stack < game.bb) p.stack = game.buyin;
   game.n++;
@@ -143,7 +176,7 @@ function adviceBox(box, a, fmt, extra) {
 }
 function render() {
   const fmt = fmtFor(game.money);
-  $('info').textContent = `${$('mode').selectedOptions[0].text}${cfg.tname ? ' · ' + cfg.tname : ''} · mano ${game.n} · ciegas ${fmt(game.sb)}/${fmt(game.bb)}`;
+  $('info').textContent = `${$('mode').selectedOptions[0].text}${cfg.tname ? ' · ' + cfg.tname : ''} · mano ${game.n}${game.money ? '' : ' · nivel ' + (game.level + 1)} · ciegas ${fmt(game.sb)}/${fmt(game.bb)}${game.ante ? ' · ante ' + fmt(game.ante) : ''}`;
   drawTable($('table'), hand, 0, fmt, i => hand.done && hand.showdown && !hand.players[i].folded);
   const adv = $('advice'), student = $('student').checked;
   adv.classList.toggle('hidden', !(advice && !student) && !feedback);
@@ -294,5 +327,5 @@ function show(tab) {
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => show(b.dataset.tab));
 $('start').onclick = start;
 $('student').onchange = () => { feedback = ''; if (hand) render(); };
-renderSetup(); renderRanges();
+renderSetup(); renderSaved(); renderRanges();
 })();

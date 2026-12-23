@@ -66,6 +66,13 @@ test('partidas al azar: nunca se crean ni se pierden fichas', () => {
     assert.equal(h.players.reduce((s, p) => s + p.stack, 0), total);
   }
 });
+test('niveles de ciegas', () => {
+  assert.deepEqual(E.parseLevels('10/20, 100/200/25'), [{ sb: 10, bb: 20, ante: 0 }, { sb: 100, bb: 200, ante: 25 }]);
+  assert.equal(E.parseLevels('10/20, hola'), null);
+  const base = { sb: 10, bb: 20, ante: 0 };
+  assert.equal(E.levelAt(base, [], 2).bb, 40);
+  assert.equal(E.levelAt(base, E.parseLevels('10/20, 15/30'), 9).bb, 30);
+});
 test('consejos con sentido', () => {
   const h = mk([200, 200, 200, 200, 200, 200]);
   h.players[h.toAct].cards = C('As Ad');

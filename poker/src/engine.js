@@ -272,6 +272,24 @@ function finish(h) {
   h.done = true; h.showdown = contenders > 1; h.toAct = -1;
 }
 
+/* ---------- Niveles de ciegas ---------- */
+/* "10/20, 15/30, 100/200/25" -> [{sb,bb,ante}]. Devuelve null si algo no se entiende. */
+function parseLevels(text) {
+  const items = String(text || '').split(/[,;\n]+/).map(x => x.trim()).filter(Boolean);
+  const out = items.map(x => {
+    const m = x.match(/^(\d+)\s*\/\s*(\d+)(?:\s*\/\s*(\d+))?$/);
+    return m && +m[1] > 0 && +m[2] >= +m[1] ? { sb: +m[1], bb: +m[2], ante: +(m[3] || 0) } : null;
+  });
+  return out.includes(null) ? null : out;
+}
+const LADDER = [1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 25, 30, 40, 50, 60, 80, 100, 120, 160, 200, 250, 300, 400, 500];
+/* Ciegas del nivel n (0 = inicial). Sin lista propia se usa una progresión genérica. */
+function levelAt(base, list, n) {
+  if (list && list.length) return list[Math.min(n, list.length - 1)];
+  const k = LADDER[Math.min(n, LADDER.length - 1)];
+  return { sb: Math.round(base.sb * k), bb: Math.round(base.bb * k), ante: Math.round(base.ante * k) };
+}
+
 /* ---------- Posición ---------- */
 function position(h, seat) {
   const live = alive(h);
@@ -432,6 +450,6 @@ function botAction(h, rnd = Math.random) {
 }
 
 const API = { RANKS, SUITS, card, rankOf, suitOf, evaluate, category, CATS, PCT, handKey, percentile, draws,
-  equity, icm, newHand, openStreet, legal, act, potTotal, sidePots, position, openPct, advise, STYLES, botAction };
+  equity, icm, parseLevels, levelAt, newHand, openStreet, legal, act, potTotal, sidePots, position, openPct, advise, STYLES, botAction };
 if (typeof module !== 'undefined') module.exports = API; else root.Engine = API;
 })(this);
