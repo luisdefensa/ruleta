@@ -103,7 +103,7 @@ function start() {
   show('play');
   deal();
 }
-function deal() {
+function deal(keep = '') {
   clearTimeout(timer);
   if (game.n) {
     do game.button = (game.button + 1) % game.players.length; while (game.players[game.button].stack <= 0);
@@ -117,7 +117,7 @@ function deal() {
   if (game.money) for (const p of game.players) if (p.stack < game.bb) p.stack = game.buyin;
   game.n++;
   hand = E.newHand({ players: game.players, button: game.button, sb: game.sb, bb: game.bb, ante: game.ante });
-  feedback = ''; advice = null;
+  feedback = keep; advice = null;
   step();
 }
 function step() {
@@ -140,7 +140,16 @@ function heroAct(type, to) {
   }
   advice = null;
   E.act(hand, type, to);
+  if (type === 'fold') return nextAfterFold();
   step();
+}
+const gameOver = () => !game.money && (hand.players[0].stack <= 0 || hand.players.filter(p => p.stack > 0).length < 2);
+/* Al tirar, los rivales acaban la mano al instante y se reparte otra. */
+function nextAfterFold() {
+  while (!hand.done) { const [a, to] = E.botAction(hand); E.act(hand, a, to); }
+  hand.players.forEach((p, i) => game.players[i].stack = p.stack);
+  if (gameOver()) return render();
+  deal(feedback);
 }
 const label = (a, fmt) => ACT[a.action] + (a.action === 'raise' ? ' a ' + fmt(a.to) : a.action === 'call' ? ' ' + fmt(a.toCall) : '');
 
@@ -193,10 +202,9 @@ function render() {
   else { adv.textContent = feedback; }
   const c = $('controls'); c.textContent = '';
   if (hand.done) {
-    const hero = hand.players[0], left = hand.players.filter(p => p.stack > 0).length;
-    const over = !game.money && (hero.stack <= 0 || left < 2);
+    const hero = hand.players[0], over = gameOver();
     const b = el('button', 'primary', over ? (hero.stack > 0 ? '¡Has ganado! Nueva partida' : 'Eliminado. Nueva partida') : 'Siguiente mano');
-    b.style.width = '100%'; b.onclick = over ? start : deal; c.append(b);
+    b.style.width = '100%'; b.onclick = over ? start : () => deal(); c.append(b);
   } else if (hand.toAct === 0) {
     const l = E.legal(hand), pot = E.potTotal(hand), p = hand.players[0];
     let input;
@@ -330,6 +338,7 @@ function renderRanges() {
 $('back').onchange = $('rbb').oninput = renderRanges;
 
 function show(tab) {
+  window.scrollTo(0, 0);
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === tab));
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
 }
