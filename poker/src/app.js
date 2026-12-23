@@ -10,6 +10,7 @@ const PRESETS = {
   nitro: { count: 3, sb: 10, bb: 20, ante: 0, stack: 300, levelUp: 0, levelMin: 1, payouts: '100', levels: '' },
   trident: { count: 3, sb: 10, bb: 20, ante: 0, stack: 500, levelUp: 0, levelMin: 2.5, payouts: '100', levels: '10/20@30, 12/25/3@2.5, 15/30/4@2.5, 17/35/4@2.5' },
   spaceko: { count: 6, sb: 100, bb: 200, ante: 25, stack: 20000, levelUp: 0, levelMin: 7, payouts: '50,30,20', levels: '100/200/25@35, 125/250/30@7, 150/300/35@7, 175/350/40@7, 200/400/50@7, 250/500/60@7, 300/600/70@7, 350/700/80@7' },
+  pro: { count: 6, sb: 100, bb: 200, ante: 25, stack: 20000, levelUp: 0, levelMin: 6, payouts: '50,30,20', levels: '100/200/25@30, 125/250/30@6, 150/300/35@6, 175/350/40@6, 200/400/50@6, 250/500/60@6, 300/600/70@6, 350/700/80@6, 400/800/100@6, 500/1000/120@6, 600/1200/140@6, 700/1400/160@6, 800/1600/200@6, 1000/2000/250@6' },
   turbo: { count: 6, sb: 25, bb: 50, ante: 0, stack: 10000, levelUp: 0, levelMin: 5, payouts: '50,30,20', levels: '' },
   deep: { count: 6, sb: 50, bb: 100, ante: 0, stack: 20000, levelUp: 0, levelMin: 7, payouts: '50,30,20', levels: '' },
   mtt: { count: 9, sb: 100, bb: 200, ante: 25, stack: 10000, levelUp: 10, levelMin: 0, payouts: '50,30,20', levels: '' },
@@ -19,6 +20,7 @@ const longer = text => E.formatLevels(E.doubling(E.parseLevels(text), 28));
 /* Trident: el nivel 5 dobla las ciegas del 1; su ante (5) es una suposición, porque el 1 no tiene. */
 PRESETS.trident.levels = longer(PRESETS.trident.levels + ', 20/40/5@2.5');
 PRESETS.spaceko.levels = longer(PRESETS.spaceko.levels);
+PRESETS.pro.levels = longer(PRESETS.pro.levels);
 const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sin almacenamiento */ } };
 let cfg = load('mesaCfg') || { mode: 'cash', tname: '', ...PRESETS.cash, people: [] };
