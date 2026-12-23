@@ -49,7 +49,7 @@ input[type=checkbox]{width:auto;padding:0;margin-right:4px;vertical-align:middle
 
 <section id="setup" class="page on">
 <div class="panel"><div class="row">
-<label>Modalidad<select id="mode"><option value="cash">Cash</option><option value="expresso">Expresso</option><option value="nitro">Expresso Nitro</option><option value="turbo">Torneo Turbo</option><option value="deep">Torneo Deepstack</option><option value="mtt">Otro torneo</option><option value="sng">Sit &amp; Go</option></select></label>
+<label>Modalidad<select id="mode"><option value="cash">Cash</option><option value="expresso">Expresso</option><option value="nitro">Expresso Nitro</option><option value="trident">Trident Space KO</option><option value="turbo">Torneo Turbo</option><option value="deep">Torneo Deepstack</option><option value="mtt">Otro torneo</option><option value="sng">Sit &amp; Go</option></select></label>
 <label>Nombre del torneo<input id="tname" placeholder="Opcional"></label>
 <label>Jugadores<select id="count"></select></label>
 </div><div class="row" style="margin-top:8px">
@@ -61,7 +61,7 @@ input[type=checkbox]{width:auto;padding:0;margin-right:4px;vertical-align:middle
 <label class="tourney">Minutos por nivel (0 = por manos)<input id="levelMin" type="number" min="0" step="0.5"></label>
 <label class="tourney">Si es por manos: cada cuántas<input id="levelUp" type="number" min="0"></label>
 <label class="tourney">Premios (% del 1º, 2º, 3º…)<input id="payouts"></label>
-</div><div class="tourney" style="margin-top:8px"><div class="muted">Niveles exactos (ciega pequeña/grande/ante, separados por comas). Cópialos de la ficha del torneo en Winamax. Vacío = progresión genérica, no oficial.</div><input id="levels" placeholder="10/20, 15/30, 20/40, 30/60" style="width:100%">
+</div><div class="tourney" style="margin-top:8px"><div class="muted">Niveles exactos (ciega pequeña/grande/ante, separados por comas). Cópialos de la ficha del torneo en Winamax; con @ pones los minutos de ese nivel (10/20@10). Vacío = progresión genérica, no oficial.</div><input id="levels" placeholder="10/20, 15/30, 20/40, 30/60" style="width:100%">
 <div class="row" style="margin-top:8px"><button id="save">Guardar estructura</button><select id="saved" style="flex:1;min-width:0"></select></div></div><div class="muted tourney" style="margin-top:6px">El ICM se calcula sobre la mesa que ves. En torneos grandes es solo una aproximación a la mesa final.</div></div>
 <div class="panel"><div class="muted" style="margin-bottom:6px">Jugador 1 es quien tienes a tu izquierda; el 2, el siguiente, y así. Cambia nombres, estilo y pila.</div><div id="players" class="players"></div></div>
 <button id="start" class="primary" style="width:100%;min-height:50px">Empezar partida nueva</button>
@@ -372,14 +372,23 @@ function finish(h) {
 }
 
 /* ---------- Niveles de ciegas ---------- */
-/* "10/20, 15/30, 100/200/25" -> [{sb,bb,ante}]. Devuelve null si algo no se entiende. */
+/* "10/20@10, 15/30/4@2.5" -> [{sb,bb,ante,min?}] (min = minutos de ese nivel). Devuelve null si algo no se entiende. */
 function parseLevels(text) {
   const items = String(text || '').split(/[,;\n]+/).map(x => x.trim()).filter(Boolean);
   const out = items.map(x => {
-    const m = x.match(/^(\d+)\s*\/\s*(\d+)(?:\s*\/\s*(\d+))?$/);
-    return m && +m[1] > 0 && +m[2] >= +m[1] ? { sb: +m[1], bb: +m[2], ante: +(m[3] || 0) } : null;
+    const m = x.match(/^(\d+)\s*\/\s*(\d+)(?:\s*\/\s*(\d+))?(?:\s*@\s*(\d+(?:\.\d+)?))?$/);
+    return m && +m[1] > 0 && +m[2] >= +m[1] ? { sb: +m[1], bb: +m[2], ante: +(m[3] || 0), ...(+m[4] > 0 && { min: +m[4] }) } : null;
   });
   return out.includes(null) ? null : out;
+}
+/* Nivel que toca tras "elapsed" minutos; cada nivel puede durar distinto. */
+function levelIndex(elapsed, list, defMin) {
+  let n = 0;
+  for (;;) {
+    const d = (list && list[n] && list[n].min) || defMin;
+    if (!(d > 0) || elapsed < d || n >= 500) return n;
+    elapsed -= d; n++;
+  }
 }
 const LADDER = [1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 25, 30, 40, 50, 60, 80, 100, 120, 160, 200, 250, 300, 400, 500];
 /* Ciegas del nivel n (0 = inicial). Sin lista propia se usa una progresión genérica. */
@@ -549,7 +558,7 @@ function botAction(h, rnd = Math.random) {
 }
 
 const API = { RANKS, SUITS, card, rankOf, suitOf, evaluate, category, CATS, PCT, handKey, percentile, draws,
-  equity, icm, parseLevels, levelAt, newHand, openStreet, legal, act, potTotal, sidePots, position, openPct, advise, STYLES, botAction };
+  equity, icm, parseLevels, levelAt, levelIndex, newHand, openStreet, legal, act, potTotal, sidePots, position, openPct, advise, STYLES, botAction };
 if (typeof module !== 'undefined') module.exports = API; else root.Engine = API;
 })(this);
 </script>
@@ -668,6 +677,7 @@ const PRESETS = {
   cash: { count: 6, sb: 0.05, bb: 0.10, ante: 0, stack: 10, levelUp: 0, levelMin: 0, payouts: '', levels: '' },
   expresso: { count: 3, sb: 10, bb: 20, ante: 0, stack: 500, levelUp: 0, levelMin: 1.5, payouts: '100', levels: '' },
   nitro: { count: 3, sb: 10, bb: 20, ante: 0, stack: 300, levelUp: 0, levelMin: 1, payouts: '100', levels: '' },
+  trident: { count: 3, sb: 10, bb: 20, ante: 0, stack: 500, levelUp: 0, levelMin: 2.5, payouts: '100', levels: '10/20@10, 12/25/3@2.5, 15/30/4@2.5, 17/35/4@2.5' },
   turbo: { count: 6, sb: 25, bb: 50, ante: 0, stack: 10000, levelUp: 0, levelMin: 5, payouts: '50,30,20', levels: '' },
   deep: { count: 6, sb: 50, bb: 100, ante: 0, stack: 20000, levelUp: 0, levelMin: 7, payouts: '50,30,20', levels: '' },
   mtt: { count: 9, sb: 100, bb: 200, ante: 25, stack: 10000, levelUp: 10, levelMin: 0, payouts: '50,30,20', levels: '' },
@@ -760,9 +770,10 @@ function deal() {
   if (game.n) {
     do game.button = (game.button + 1) % game.players.length; while (game.players[game.button].stack <= 0);
     if (!game.money) {
-      game.level = cfg.levelMin > 0 ? Math.floor((Date.now() - game.t0) / (cfg.levelMin * 60000))
+      game.level = cfg.levelMin > 0 ? E.levelIndex((Date.now() - game.t0) / 60000, game.levels, cfg.levelMin)
         : cfg.levelUp > 0 ? Math.floor(game.n / cfg.levelUp) : 0;
-      Object.assign(game, E.levelAt(game.base, game.levels, game.level));
+      const { sb, bb, ante } = E.levelAt(game.base, game.levels, game.level);
+      Object.assign(game, { sb, bb, ante });
     }
   }
   if (game.money) for (const p of game.players) if (p.stack < game.bb) p.stack = game.buyin;

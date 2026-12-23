@@ -73,6 +73,11 @@ test('niveles de ciegas', () => {
   assert.equal(E.levelAt(base, [], 2).bb, 40);
   assert.equal(E.levelAt(base, E.parseLevels('10/20, 15/30'), 9).bb, 30);
 });
+test('niveles con distinta duración', () => {
+  const l = E.parseLevels('10/20@10, 12/25/3@2.5, 15/30/4');
+  assert.deepEqual(l[1], { sb: 12, bb: 25, ante: 3, min: 2.5 });
+  assert.deepEqual([0, 9.9, 10, 12.4, 12.5, 15].map(t => E.levelIndex(t, l, 2.5)), [0, 0, 1, 1, 2, 3]);
+});
 test('consejos con sentido', () => {
   const h = mk([200, 200, 200, 200, 200, 200]);
   h.players[h.toAct].cards = C('As Ad');

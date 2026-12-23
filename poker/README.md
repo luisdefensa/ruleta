@@ -14,7 +14,8 @@ Los consejos son reglas de estrategia más equity por simulación; no es un solv
 ## Estructuras
 
 Expresso (500 fichas, 10/20, 90 s) y Nitro (300, 1 min) según guías publicadas; Turbo y
-Deepstack son valores orientativos. Los niveles intermedios son una progresión genérica
+Deepstack son valores orientativos. Trident Space KO: 4 niveles copiados de la ficha del torneo; no calcula las recompensas KO.
+Los niveles intermedios son una progresión genérica
 salvo que se copien los reales en «Niveles exactos».
 
 ## Desarrollo

@@ -8,6 +8,7 @@ const PRESETS = {
   cash: { count: 6, sb: 0.05, bb: 0.10, ante: 0, stack: 10, levelUp: 0, levelMin: 0, payouts: '', levels: '' },
   expresso: { count: 3, sb: 10, bb: 20, ante: 0, stack: 500, levelUp: 0, levelMin: 1.5, payouts: '100', levels: '' },
   nitro: { count: 3, sb: 10, bb: 20, ante: 0, stack: 300, levelUp: 0, levelMin: 1, payouts: '100', levels: '' },
+  trident: { count: 3, sb: 10, bb: 20, ante: 0, stack: 500, levelUp: 0, levelMin: 2.5, payouts: '100', levels: '10/20@10, 12/25/3@2.5, 15/30/4@2.5, 17/35/4@2.5' },
   turbo: { count: 6, sb: 25, bb: 50, ante: 0, stack: 10000, levelUp: 0, levelMin: 5, payouts: '50,30,20', levels: '' },
   deep: { count: 6, sb: 50, bb: 100, ante: 0, stack: 20000, levelUp: 0, levelMin: 7, payouts: '50,30,20', levels: '' },
   mtt: { count: 9, sb: 100, bb: 200, ante: 25, stack: 10000, levelUp: 10, levelMin: 0, payouts: '50,30,20', levels: '' },
@@ -100,9 +101,10 @@ function deal() {
   if (game.n) {
     do game.button = (game.button + 1) % game.players.length; while (game.players[game.button].stack <= 0);
     if (!game.money) {
-      game.level = cfg.levelMin > 0 ? Math.floor((Date.now() - game.t0) / (cfg.levelMin * 60000))
+      game.level = cfg.levelMin > 0 ? E.levelIndex((Date.now() - game.t0) / 60000, game.levels, cfg.levelMin)
         : cfg.levelUp > 0 ? Math.floor(game.n / cfg.levelUp) : 0;
-      Object.assign(game, E.levelAt(game.base, game.levels, game.level));
+      const { sb, bb, ante } = E.levelAt(game.base, game.levels, game.level);
+      Object.assign(game, { sb, bb, ante });
     }
   }
   if (game.money) for (const p of game.players) if (p.stack < game.bb) p.stack = game.buyin;

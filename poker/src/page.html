@@ -49,7 +49,7 @@ input[type=checkbox]{width:auto;padding:0;margin-right:4px;vertical-align:middle
 
 <section id="setup" class="page on">
 <div class="panel"><div class="row">
-<label>Modalidad<select id="mode"><option value="cash">Cash</option><option value="expresso">Expresso</option><option value="nitro">Expresso Nitro</option><option value="turbo">Torneo Turbo</option><option value="deep">Torneo Deepstack</option><option value="mtt">Otro torneo</option><option value="sng">Sit &amp; Go</option></select></label>
+<label>Modalidad<select id="mode"><option value="cash">Cash</option><option value="expresso">Expresso</option><option value="nitro">Expresso Nitro</option><option value="trident">Trident Space KO</option><option value="turbo">Torneo Turbo</option><option value="deep">Torneo Deepstack</option><option value="mtt">Otro torneo</option><option value="sng">Sit &amp; Go</option></select></label>
 <label>Nombre del torneo<input id="tname" placeholder="Opcional"></label>
 <label>Jugadores<select id="count"></select></label>
 </div><div class="row" style="margin-top:8px">
@@ -61,7 +61,7 @@ input[type=checkbox]{width:auto;padding:0;margin-right:4px;vertical-align:middle
 <label class="tourney">Minutos por nivel (0 = por manos)<input id="levelMin" type="number" min="0" step="0.5"></label>
 <label class="tourney">Si es por manos: cada cuántas<input id="levelUp" type="number" min="0"></label>
 <label class="tourney">Premios (% del 1º, 2º, 3º…)<input id="payouts"></label>
-</div><div class="tourney" style="margin-top:8px"><div class="muted">Niveles exactos (ciega pequeña/grande/ante, separados por comas). Cópialos de la ficha del torneo en Winamax. Vacío = progresión genérica, no oficial.</div><input id="levels" placeholder="10/20, 15/30, 20/40, 30/60" style="width:100%">
+</div><div class="tourney" style="margin-top:8px"><div class="muted">Niveles exactos (ciega pequeña/grande/ante, separados por comas). Cópialos de la ficha del torneo en Winamax; con @ pones los minutos de ese nivel (10/20@10). Vacío = progresión genérica, no oficial.</div><input id="levels" placeholder="10/20, 15/30, 20/40, 30/60" style="width:100%">
 <div class="row" style="margin-top:8px"><button id="save">Guardar estructura</button><select id="saved" style="flex:1;min-width:0"></select></div></div><div class="muted tourney" style="margin-top:6px">El ICM se calcula sobre la mesa que ves. En torneos grandes es solo una aproximación a la mesa final.</div></div>
 <div class="panel"><div class="muted" style="margin-bottom:6px">Jugador 1 es quien tienes a tu izquierda; el 2, el siguiente, y así. Cambia nombres, estilo y pila.</div><div id="players" class="players"></div></div>
 <button id="start" class="primary" style="width:100%;min-height:50px">Empezar partida nueva</button>
