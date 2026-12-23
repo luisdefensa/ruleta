@@ -390,6 +390,16 @@ function levelIndex(elapsed, list, defMin) {
     elapsed -= d; n++;
   }
 }
+/* Alarga una estructura: cada nivel nuevo dobla al de 4 niveles antes. */
+function doubling(levels, total) {
+  const out = levels.slice();
+  while (out.length < total) {
+    const p = out[out.length - 4];
+    out.push({ sb: p.sb * 2, bb: p.bb * 2, ante: p.ante * 2, min: out[out.length - 1].min });
+  }
+  return out;
+}
+const formatLevels = list => list.map(l => l.sb + '/' + l.bb + (l.ante ? '/' + l.ante : '') + (l.min ? '@' + l.min : '')).join(', ');
 const LADDER = [1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 25, 30, 40, 50, 60, 80, 100, 120, 160, 200, 250, 300, 400, 500];
 /* Ciegas del nivel n (0 = inicial). Sin lista propia se usa una progresión genérica. */
 function levelAt(base, list, n) {
@@ -558,7 +568,7 @@ function botAction(h, rnd = Math.random) {
 }
 
 const API = { RANKS, SUITS, card, rankOf, suitOf, evaluate, category, CATS, PCT, handKey, percentile, draws,
-  equity, icm, parseLevels, levelAt, levelIndex, newHand, openStreet, legal, act, potTotal, sidePots, position, openPct, advise, STYLES, botAction };
+  equity, icm, parseLevels, levelAt, levelIndex, doubling, formatLevels, newHand, openStreet, legal, act, potTotal, sidePots, position, openPct, advise, STYLES, botAction };
 if (typeof module !== 'undefined') module.exports = API; else root.Engine = API;
 })(this);
 </script>
@@ -684,6 +694,10 @@ const PRESETS = {
   mtt: { count: 9, sb: 100, bb: 200, ante: 25, stack: 10000, levelUp: 10, levelMin: 0, payouts: '50,30,20', levels: '' },
   sng: { count: 6, sb: 10, bb: 20, ante: 0, stack: 1500, levelUp: 0, levelMin: 3, payouts: '65,35', levels: '' }
 };
+const longer = text => E.formatLevels(E.doubling(E.parseLevels(text), 28));
+/* Trident: el nivel 5 dobla las ciegas del 1; su ante (5) es una suposición, porque el 1 no tiene. */
+PRESETS.trident.levels = longer(PRESETS.trident.levels + ', 20/40/5@2.5');
+PRESETS.spaceko.levels = longer(PRESETS.spaceko.levels);
 const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sin almacenamiento */ } };
 let cfg = load('mesaCfg') || { mode: 'cash', tname: '', ...PRESETS.cash, people: [] };

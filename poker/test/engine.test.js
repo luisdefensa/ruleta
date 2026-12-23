@@ -78,6 +78,10 @@ test('niveles con distinta duración', () => {
   assert.deepEqual(l[1], { sb: 12, bb: 25, ante: 3, min: 2.5 });
   assert.deepEqual([0, 9.9, 10, 12.4, 12.5, 15].map(t => E.levelIndex(t, l, 2.5)), [0, 0, 1, 1, 2, 3]);
 });
+test('niveles que doblan cada cuatro', () => {
+  const l = E.doubling(E.parseLevels('100/200/25, 125/250/30, 150/300/35, 175/350/40@7'), 12);
+  assert.deepEqual([l[4].bb, l[7].bb, l[8].bb, l[11].ante], [400, 700, 800, 160]);
+});
 test('consejos con sentido', () => {
   const h = mk([200, 200, 200, 200, 200, 200]);
   h.players[h.toAct].cards = C('As Ad');

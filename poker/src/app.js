@@ -15,6 +15,10 @@ const PRESETS = {
   mtt: { count: 9, sb: 100, bb: 200, ante: 25, stack: 10000, levelUp: 10, levelMin: 0, payouts: '50,30,20', levels: '' },
   sng: { count: 6, sb: 10, bb: 20, ante: 0, stack: 1500, levelUp: 0, levelMin: 3, payouts: '65,35', levels: '' }
 };
+const longer = text => E.formatLevels(E.doubling(E.parseLevels(text), 28));
+/* Trident: el nivel 5 dobla las ciegas del 1; su ante (5) es una suposición, porque el 1 no tiene. */
+PRESETS.trident.levels = longer(PRESETS.trident.levels + ', 20/40/5@2.5');
+PRESETS.spaceko.levels = longer(PRESETS.spaceko.levels);
 const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sin almacenamiento */ } };
 let cfg = load('mesaCfg') || { mode: 'cash', tname: '', ...PRESETS.cash, people: [] };

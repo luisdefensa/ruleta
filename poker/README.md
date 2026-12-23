@@ -16,6 +16,7 @@ Los consejos son reglas de estrategia más equity por simulación; no es un solv
 Expresso (500 fichas, 10/20, 90 s) y Nitro (300, 1 min) según guías publicadas; Turbo y
 Deepstack son valores orientativos. Trident Space KO: 4 niveles copiados de la ficha del torneo; no calcula las recompensas KO.
 Space KO 20.000 (6 por mesa): 8 niveles copiados de la ficha del torneo.
+De ahí en adelante, en ambos, cada nivel dobla al de 4 niveles antes.
 Los niveles intermedios son una progresión genérica
 salvo que se copien los reales en «Niveles exactos».
 
