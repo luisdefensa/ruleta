@@ -124,6 +124,8 @@ function step() {
   clearTimeout(timer);
   if (hand.done) {
     hand.players.forEach((p, i) => game.players[i].stack = p.stack);
+    // Se ve el resultado unos segundos y se reparte sola
+    if (!gameOver()) timer = setTimeout(() => deal(feedback), 3000);
   } else if (hand.toAct === 0) {
     advice = E.advise(hand, { payouts: game.payouts, fmt: fmtFor(game.money) });
   } else {
@@ -202,9 +204,10 @@ function render() {
   else { adv.textContent = feedback; }
   const c = $('controls'); c.textContent = '';
   if (hand.done) {
-    const hero = hand.players[0], over = gameOver();
-    const b = el('button', 'primary', over ? (hero.stack > 0 ? '¡Has ganado! Nueva partida' : 'Eliminado. Nueva partida') : 'Siguiente mano');
-    b.style.width = '100%'; b.onclick = over ? start : () => deal(); c.append(b);
+    if (gameOver()) {
+      const b = el('button', 'primary', hand.players[0].stack > 0 ? '¡Has ganado! Nueva partida' : 'Eliminado. Nueva partida');
+      b.style.width = '100%'; b.onclick = start; c.append(b);
+    } else c.append(el('div', 'muted', 'Repartiendo la siguiente mano…'));
   } else if (hand.toAct === 0) {
     const l = E.legal(hand), pot = E.potTotal(hand), p = hand.players[0];
     let input;
