@@ -22,7 +22,7 @@ button{cursor:pointer;font-weight:700}button:disabled{opacity:.35;cursor:default
 .seat{position:absolute;transform:translate(-50%,-50%);width:86px;background:var(--panel);border:2px solid var(--line);border-radius:11px;padding:4px;text-align:center;font-size:11px}
 .seat.turn{border-color:var(--accent);box-shadow:0 0 12px var(--accent)}.seat.fold{opacity:.4}.seat.hero{width:104px;background:var(--panel2)}
 .seat b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bet{color:var(--accent);font-weight:800;min-height:15px}.dealer{background:#fff;color:#111;border-radius:50%;padding:0 4px;font-size:10px;font-weight:900}
+.bet{color:var(--accent);font-weight:800;min-height:15px}.dealer{position:absolute;top:-8px;right:-6px;background:#fff;color:#111;border-radius:50%;padding:0 4px;font-size:10px;font-weight:900}
 .card{display:inline-grid;place-items:center;width:26px;height:36px;margin:1px;border-radius:5px;background:#fff;color:#111;font-weight:900;font-size:13px;line-height:1;vertical-align:middle}
 .card.h{color:#d4202f}.card.d{color:#1565c0}.card.c{color:#12803f}.card.back{background:repeating-linear-gradient(45deg,#8b2430,#8b2430 3px,#6d1b25 3px,#6d1b25 6px)}
 .hero .card,.center .card{width:34px;height:47px;font-size:17px}.hero .card{width:31px;height:42px;font-size:15px}
@@ -37,6 +37,7 @@ input[type=checkbox]{width:auto;padding:0;margin-right:4px;vertical-align:middle
 .grid13 div.in{background:var(--accent);color:#111;font-weight:800}
 .ok{color:var(--green)}.ko{color:var(--red)}
 @media(max-width:480px){.table{height:620px}.seat{width:74px;font-size:10px}.seat.hero{width:100px}.seat .card{width:24px;height:34px;font-size:12px}.felt{inset:11% 12% 12%}}
+#play .row>label{flex:0 0 auto;flex-direction:row;align-items:center;min-width:0}
 .hidden{display:none!important}
 </style>
 </head>

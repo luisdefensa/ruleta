@@ -124,7 +124,7 @@ function drawTable(box, h, hero, fmt, reveal) {
     s.style.left = `calc(50% + ${Math.cos(a) * 50}% - ${Math.cos(a) * (k ? 44 : 54)}px)`;
     s.style.top = `${50 + Math.sin(a) * 42}%`;
     const name = el('b', '', p.name);
-    if (i === h.button) name.append(' ', el('span', 'dealer', 'D'));
+    if (i === h.button) s.append(el('span', 'dealer', 'D'));
     const cards = el('div');
     if (!p.out && !p.folded) {
       const vis = k === 0 || (reveal && reveal(i));
