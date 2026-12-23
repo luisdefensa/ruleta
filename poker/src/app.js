@@ -8,7 +8,7 @@ const PRESETS = {
   cash: { count: 6, sb: 0.05, bb: 0.10, ante: 0, stack: 10, levelUp: 0, levelMin: 0, payouts: '', levels: '' },
   expresso: { count: 3, sb: 10, bb: 20, ante: 0, stack: 500, levelUp: 0, levelMin: 1.5, payouts: '100', levels: '' },
   nitro: { count: 3, sb: 10, bb: 20, ante: 0, stack: 300, levelUp: 0, levelMin: 1, payouts: '100', levels: '' },
-  trident: { count: 3, sb: 10, bb: 20, ante: 0, stack: 500, levelUp: 0, levelMin: 2.5, payouts: '100', levels: '10/20@10, 12/25/3@2.5, 15/30/4@2.5, 17/35/4@2.5' },
+  trident: { count: 3, sb: 10, bb: 20, ante: 0, stack: 500, levelUp: 0, levelMin: 2.5, payouts: '100', levels: '10/20@30, 12/25/3@2.5, 15/30/4@2.5, 17/35/4@2.5' },
   spaceko: { count: 6, sb: 100, bb: 200, ante: 25, stack: 20000, levelUp: 0, levelMin: 7, payouts: '50,30,20', levels: '100/200/25@35, 125/250/30@7, 150/300/35@7, 175/350/40@7, 200/400/50@7, 250/500/60@7, 300/600/70@7, 350/700/80@7' },
   turbo: { count: 6, sb: 25, bb: 50, ante: 0, stack: 10000, levelUp: 0, levelMin: 5, payouts: '50,30,20', levels: '' },
   deep: { count: 6, sb: 50, bb: 100, ante: 0, stack: 20000, levelUp: 0, levelMin: 7, payouts: '50,30,20', levels: '' },
