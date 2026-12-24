@@ -353,6 +353,34 @@ function askBox(context) {
   wrap.append(input, send, out);
   return wrap;
 }
+/* Panel de porcentajes: cómo puede acabar tu mano y la de los rivales */
+const ODDS_ROWS = [['Pareja', [1]], ['Dobles parejas', [2]], ['Trío', [3]], ['Escalera', [4]], ['Color', [5]], ['Full o mejor', [6, 7, 8]]];
+const share = x => x === 0 ? '—' : x < 0.01 ? '<1%' : x > 0.99 && x < 1 ? '>99%' : Math.round(x * 100) + '%';
+const oddsCache = new WeakMap();
+function oddsBox(box, h, seat) {
+  const me = h.players[seat];
+  const show = !!me && !me.folded && !h.done && me.cards.length === 2;
+  box.classList.toggle('hidden', !show);
+  if (!show) return;
+  const key = h.board.length + '-' + h.players.filter(p => !p.folded).length;
+  let cached = oddsCache.get(h);
+  if (!cached || cached.key !== key) { cached = { key, o: E.outcomes(h, seat) }; oddsCache.set(h, cached); }
+  const o = cached.o;
+  box.textContent = '';
+  const row = (name, mine, theirs, cls) => {
+    const r = el('div', 'odds' + (cls || ''));
+    r.append(el('span', '', name), el('b', '', mine), el('span', '', theirs));
+    box.append(r);
+  };
+  row('Al llegar al river', 'Tú', o.rivals > 1 ? 'Algún rival' : 'El rival', ' head');
+  const now = h.board.length ? E.category(E.evaluate(me.cards.concat(h.board))) : -1;
+  for (const [name, cats] of ODDS_ROWS) {
+    const sum = list => cats.reduce((s, c) => s + list[c], 0);
+    row(name, share(sum(o.me)), share(sum(o.opp)), cats.includes(now) ? ' now' : '');
+  }
+  box.append(el('div', 'muted', `Ganas la mano: ${share(o.equity)}. Contra ${o.rivals} rival${o.rivals > 1 ? 'es' : ''}; sus cartas no se conocen, se calculan por lo que han hecho.`));
+}
+
 /* o: {head, verdict, ok, context, onOpen} */
 function adviceBox(box, a, fmt, o = {}) {
   box.textContent = '';
@@ -449,6 +477,7 @@ function render() {
     }
     if (p.stack <= 0) c.textContent = '';
   }
+  oddsBox($('odds'), hand, 0);
   $('score').textContent = score.total ? `Modo alumno: ${score.ok} de ${score.total} aciertos (${Math.round(score.ok / score.total * 100)}%)` : '';
   const log = $('log'); log.textContent = '';
   [...hand.log].reverse().forEach(x => {
@@ -461,7 +490,7 @@ let hands = [], cur = 0, frames = [], frame = 0;
 function framesOf(x) {
   const fmt = fmtFor(x.money), out = [];
   let decision = 0;
-  const snap = h => ({ ...h, board: h.board.slice(), log: h.log.slice(), winners: h.winners.slice(), players: h.players.map((p, i) => ({ ...p, shown: x.players[i].shown })) });
+  const snap = h => ({ ...h, board: h.board.slice(), log: h.log.slice(), winners: h.winners.slice(), players: h.players.map((p, i) => ({ ...p, pre: { ...p.pre }, shown: x.players[i].shown })) });
   const end = H.replay(x, (h, ev) => {
     const f = { state: snap(h), ev };
     /* En tus manos de entrenamiento se muestra el consejo que viste en su momento */
@@ -485,6 +514,7 @@ function renderFrame() {
     { title: x.mode || 'Historial', blinds: fmt(x.sb) + '-' + fmt(x.bb) + (x.ante ? ' · ante ' + fmt(x.ante) : '') });
   $('prevStep').disabled = !frame; $('nextStep').disabled = frame === frames.length - 1;
   const box = $('radvice');
+  oddsBox($('rodds'), f.state, x.hero);
   if (f.advice) {
     const same = matches(f.ev.type, f.advice.action);
     box.classList.remove('open');

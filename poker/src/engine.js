@@ -69,7 +69,7 @@ function draws(hole, board) {
 }
 
 /* Equity por Monte Carlo. opps: [{range: % superior de manos, aggressive: bool}] */
-function equity(hole, board, opps, iters = 1500, rnd = Math.random) {
+function equity(hole, board, opps, iters = 1500, rnd = Math.random, tally) {
   const used = new Set(hole.concat(board)), deck = [];
   for (let c = 0; c < 52; c++) if (!used.has(c)) deck.push(c);
   let score = 0;
@@ -94,9 +94,10 @@ function equity(hole, board, opps, iters = 1500, rnd = Math.random) {
     const full = board.slice();
     while (full.length < 5) full.push(take());
     const mine = evaluate(hole.concat(full));
+    const theirs = vill.map(v => evaluate(v.concat(full)));
+    if (tally) { tally.me[category(mine)]++; for (const c of new Set(theirs.map(category))) tally.opp[c]++; }
     let lose = false, ties = 0;
-    for (const v of vill) {
-      const s = evaluate(v.concat(full));
+    for (const s of theirs) {
       if (s > mine) { lose = true; break; }
       if (s === mine) ties++;
     }
@@ -358,6 +359,14 @@ function inPosition(h, seat) {
   return h.players.every((q, j) => j === seat || q.folded || dist(j) < dist(seat));
 }
 const pc = x => Math.round(x * 100) + '%';
+/* Con qué jugada se acaba en el river: tú, y al menos uno de los rivales que siguen.
+   Solo usa tus cartas y las comunes; las de los rivales se reparten según lo que han hecho. */
+function outcomes(h, seat, iters = 3000, rnd = Math.random) {
+  const tally = { me: new Array(9).fill(0), opp: new Array(9).fill(0) };
+  const opps = h.players.filter((q, j) => j !== seat && !q.folded).map(q => ({ range: oppRange(q), aggressive: q.aggr }));
+  const eq = equity(h.players[seat].cards, h.board, opps, iters, rnd, tally);
+  return { me: tally.me.map(n => n / iters), opp: tally.opp.map(n => n / iters), equity: eq, rivals: opps.length };
+}
 /* opts: {payouts, iters, fmt, rnd} */
 function advise(h, opts = {}) {
   const i = h.toAct, p = h.players[i], l = legal(h), pot = potTotal(h), bb = h.bb;
@@ -553,6 +562,6 @@ function botAction(h, rnd = Math.random) {
 }
 
 const API = { RANKS, SUITS, card, rankOf, suitOf, evaluate, category, CATS, PCT, handKey, percentile, draws,
-  equity, icm, chart, SPOTS, wetness, pushPct, parseLevels, levelAt, levelIndex, doubling, formatLevels, newHand, openStreet, legal, act, potTotal, sidePots, position, openPct, advise, STYLES, botAction };
+  equity, outcomes, icm, chart, SPOTS, wetness, pushPct, parseLevels, levelAt, levelIndex, doubling, formatLevels, newHand, openStreet, legal, act, potTotal, sidePots, position, openPct, advise, STYLES, botAction };
 if (typeof module !== 'undefined') module.exports = API; else root.Engine = API;
 })(this);

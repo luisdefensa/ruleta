@@ -52,7 +52,7 @@ input[type=checkbox]{width:auto;padding:0;margin-right:4px;vertical-align:middle
 .grid13 div.a-raise{background:var(--accent);color:#111;font-weight:800}.grid13 div.a-allin{background:#d4302b;color:#fff;font-weight:800}
 .grid13 div.a-call{background:#1f9d57;color:#fff;font-weight:800}.grid13 div.a-check{background:#1d6fb8;color:#fff;font-weight:800}.grid13 div.a-fold{color:var(--muted)}
 .legend{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 6px;font-size:12px}.legend span{border-radius:99px;padding:2px 9px;font-weight:800}
-.list{margin-top:8px;font-size:13px}.term{padding:7px 0;border-bottom:1px solid var(--line)}.term:last-child{border:0}.term b{color:var(--accent)}.term .ex{color:var(--muted);font-size:12px}#ranges .row>label{min-width:140px}
+.list{margin-top:8px;font-size:13px}.odds{display:grid;grid-template-columns:1fr 70px 90px;padding:3px 0;border-bottom:1px solid var(--line);font-size:13px}.odds>:not(:first-child){text-align:right}.odds.head{color:var(--muted);font-size:11px}.odds.now{color:var(--accent)}.term{padding:7px 0;border-bottom:1px solid var(--line)}.term:last-child{border:0}.term b{color:var(--accent)}.term .ex{color:var(--muted);font-size:12px}#ranges .row>label{min-width:140px}
 .ok{color:var(--green)}.ko{color:var(--red)}
 @media(max-width:480px){.table{height:clamp(360px,53vh,440px);margin:0 0 6px}
 .seat{width:70px}.plate{border-width:1px;padding:0 2px 1px}.plate .pname{font-size:9px}.plate .pstack{font-size:12px}.cards{height:22px}.seat .card{width:19px;height:26px;font-size:10px}
@@ -105,6 +105,7 @@ input[type=checkbox]{width:auto;padding:0;margin-right:4px;vertical-align:middle
 <div class="table" id="table"></div>
 <div id="advice" class="panel advice hidden"></div>
 <div id="controls"></div>
+<div id="odds" class="panel hidden" style="margin-top:8px"></div>
 <div class="panel" style="margin-top:8px"><div class="muted" id="score"></div><div class="log" id="log"></div></div>
 </section>
 
@@ -120,6 +121,7 @@ input[type=checkbox]{width:auto;padding:0;margin-right:4px;vertical-align:middle
 <div class="table" id="rtable"></div>
 <div class="row"><button id="prevStep" style="flex:1">‹ Atrás</button><button id="nextStep" class="primary" style="flex:2">Siguiente ›</button></div>
 <div id="radvice" class="panel advice" style="margin-top:8px"></div>
+<div id="rodds" class="panel hidden"></div>
 </div>
 </section>
 
@@ -213,7 +215,7 @@ function draws(hole, board) {
 }
 
 /* Equity por Monte Carlo. opps: [{range: % superior de manos, aggressive: bool}] */
-function equity(hole, board, opps, iters = 1500, rnd = Math.random) {
+function equity(hole, board, opps, iters = 1500, rnd = Math.random, tally) {
   const used = new Set(hole.concat(board)), deck = [];
   for (let c = 0; c < 52; c++) if (!used.has(c)) deck.push(c);
   let score = 0;
@@ -238,9 +240,10 @@ function equity(hole, board, opps, iters = 1500, rnd = Math.random) {
     const full = board.slice();
     while (full.length < 5) full.push(take());
     const mine = evaluate(hole.concat(full));
+    const theirs = vill.map(v => evaluate(v.concat(full)));
+    if (tally) { tally.me[category(mine)]++; for (const c of new Set(theirs.map(category))) tally.opp[c]++; }
     let lose = false, ties = 0;
-    for (const v of vill) {
-      const s = evaluate(v.concat(full));
+    for (const s of theirs) {
       if (s > mine) { lose = true; break; }
       if (s === mine) ties++;
     }
@@ -502,6 +505,14 @@ function inPosition(h, seat) {
   return h.players.every((q, j) => j === seat || q.folded || dist(j) < dist(seat));
 }
 const pc = x => Math.round(x * 100) + '%';
+/* Con qué jugada se acaba en el river: tú, y al menos uno de los rivales que siguen.
+   Solo usa tus cartas y las comunes; las de los rivales se reparten según lo que han hecho. */
+function outcomes(h, seat, iters = 3000, rnd = Math.random) {
+  const tally = { me: new Array(9).fill(0), opp: new Array(9).fill(0) };
+  const opps = h.players.filter((q, j) => j !== seat && !q.folded).map(q => ({ range: oppRange(q), aggressive: q.aggr }));
+  const eq = equity(h.players[seat].cards, h.board, opps, iters, rnd, tally);
+  return { me: tally.me.map(n => n / iters), opp: tally.opp.map(n => n / iters), equity: eq, rivals: opps.length };
+}
 /* opts: {payouts, iters, fmt, rnd} */
 function advise(h, opts = {}) {
   const i = h.toAct, p = h.players[i], l = legal(h), pot = potTotal(h), bb = h.bb;
@@ -697,7 +708,7 @@ function botAction(h, rnd = Math.random) {
 }
 
 const API = { RANKS, SUITS, card, rankOf, suitOf, evaluate, category, CATS, PCT, handKey, percentile, draws,
-  equity, icm, chart, SPOTS, wetness, pushPct, parseLevels, levelAt, levelIndex, doubling, formatLevels, newHand, openStreet, legal, act, potTotal, sidePots, position, openPct, advise, STYLES, botAction };
+  equity, outcomes, icm, chart, SPOTS, wetness, pushPct, parseLevels, levelAt, levelIndex, doubling, formatLevels, newHand, openStreet, legal, act, potTotal, sidePots, position, openPct, advise, STYLES, botAction };
 if (typeof module !== 'undefined') module.exports = API; else root.Engine = API;
 })(this);
 </script>
@@ -1161,6 +1172,34 @@ function askBox(context) {
   wrap.append(input, send, out);
   return wrap;
 }
+/* Panel de porcentajes: cómo puede acabar tu mano y la de los rivales */
+const ODDS_ROWS = [['Pareja', [1]], ['Dobles parejas', [2]], ['Trío', [3]], ['Escalera', [4]], ['Color', [5]], ['Full o mejor', [6, 7, 8]]];
+const share = x => x === 0 ? '—' : x < 0.01 ? '<1%' : x > 0.99 && x < 1 ? '>99%' : Math.round(x * 100) + '%';
+const oddsCache = new WeakMap();
+function oddsBox(box, h, seat) {
+  const me = h.players[seat];
+  const show = !!me && !me.folded && !h.done && me.cards.length === 2;
+  box.classList.toggle('hidden', !show);
+  if (!show) return;
+  const key = h.board.length + '-' + h.players.filter(p => !p.folded).length;
+  let cached = oddsCache.get(h);
+  if (!cached || cached.key !== key) { cached = { key, o: E.outcomes(h, seat) }; oddsCache.set(h, cached); }
+  const o = cached.o;
+  box.textContent = '';
+  const row = (name, mine, theirs, cls) => {
+    const r = el('div', 'odds' + (cls || ''));
+    r.append(el('span', '', name), el('b', '', mine), el('span', '', theirs));
+    box.append(r);
+  };
+  row('Al llegar al river', 'Tú', o.rivals > 1 ? 'Algún rival' : 'El rival', ' head');
+  const now = h.board.length ? E.category(E.evaluate(me.cards.concat(h.board))) : -1;
+  for (const [name, cats] of ODDS_ROWS) {
+    const sum = list => cats.reduce((s, c) => s + list[c], 0);
+    row(name, share(sum(o.me)), share(sum(o.opp)), cats.includes(now) ? ' now' : '');
+  }
+  box.append(el('div', 'muted', `Ganas la mano: ${share(o.equity)}. Contra ${o.rivals} rival${o.rivals > 1 ? 'es' : ''}; sus cartas no se conocen, se calculan por lo que han hecho.`));
+}
+
 /* o: {head, verdict, ok, context, onOpen} */
 function adviceBox(box, a, fmt, o = {}) {
   box.textContent = '';
@@ -1257,6 +1296,7 @@ function render() {
     }
     if (p.stack <= 0) c.textContent = '';
   }
+  oddsBox($('odds'), hand, 0);
   $('score').textContent = score.total ? `Modo alumno: ${score.ok} de ${score.total} aciertos (${Math.round(score.ok / score.total * 100)}%)` : '';
   const log = $('log'); log.textContent = '';
   [...hand.log].reverse().forEach(x => {
@@ -1269,7 +1309,7 @@ let hands = [], cur = 0, frames = [], frame = 0;
 function framesOf(x) {
   const fmt = fmtFor(x.money), out = [];
   let decision = 0;
-  const snap = h => ({ ...h, board: h.board.slice(), log: h.log.slice(), winners: h.winners.slice(), players: h.players.map((p, i) => ({ ...p, shown: x.players[i].shown })) });
+  const snap = h => ({ ...h, board: h.board.slice(), log: h.log.slice(), winners: h.winners.slice(), players: h.players.map((p, i) => ({ ...p, pre: { ...p.pre }, shown: x.players[i].shown })) });
   const end = H.replay(x, (h, ev) => {
     const f = { state: snap(h), ev };
     /* En tus manos de entrenamiento se muestra el consejo que viste en su momento */
@@ -1293,6 +1333,7 @@ function renderFrame() {
     { title: x.mode || 'Historial', blinds: fmt(x.sb) + '-' + fmt(x.bb) + (x.ante ? ' · ante ' + fmt(x.ante) : '') });
   $('prevStep').disabled = !frame; $('nextStep').disabled = frame === frames.length - 1;
   const box = $('radvice');
+  oddsBox($('rodds'), f.state, x.hero);
   if (f.advice) {
     const same = matches(f.ev.type, f.advice.action);
     box.classList.remove('open');

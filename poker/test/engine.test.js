@@ -102,6 +102,14 @@ test('AK va all-in ante una resubida con pila corta', () => {
     assert.equal(a.action, 'raise'); assert.equal(a.to, 500);
   }
 });
+test('porcentajes de jugada', () => {
+  const h = mk([500, 500], { sb: 10, bb: 20 });
+  h.players[0].cards = C('Ah 9h'); h.board = C('2h 7h Kc');
+  const o = E.outcomes(h, 0, 20000);
+  assert.ok(Math.abs(o.me[5] - 0.35) < 0.02, o.me[5]);        // color desde el flop: ~35%
+  assert.ok(Math.abs(o.me.reduce((a, b) => a + b) - 1) < 1e-9);
+  assert.ok(o.opp[1] > 0.2 && o.rivals === 1);
+});
 test('consejos con sentido', () => {
   const h = mk([200, 200, 200, 200, 200, 200]);
   h.players[h.toAct].cards = C('As Ad');
