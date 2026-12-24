@@ -82,6 +82,17 @@ test('niveles que doblan cada cuatro', () => {
   const l = E.doubling(E.parseLevels('100/200/25, 125/250/30, 150/300/35, 175/350/40@7'), 12);
   assert.deepEqual([l[4].bb, l[7].bb, l[8].bb, l[11].ante], [400, 700, 800, 160]);
 });
+test('chuletas de preflop', () => {
+  for (const players of [3, 6]) for (const spot of Object.keys(E.SPOTS[players])) {
+    const c = E.chart(players, spot, 10, false);
+    assert.equal(Object.keys(c).length, 169);
+    assert.notEqual(c.AA, 'fold', spot);
+  }
+  const btn = E.chart(3, 'btn', 25, false);
+  assert.equal(btn.AA, 'raise'); assert.equal(btn['72o'], 'fold'); assert.equal(btn['22'], 'raise');
+  assert.ok(Object.values(E.chart(3, 'bbBtn', 15, false)).includes('call'));
+  assert.equal(E.chart(3, 'btn', 10, false).AA, 'allin');
+});
 test('consejos con sentido', () => {
   const h = mk([200, 200, 200, 200, 200, 200]);
   h.players[h.toAct].cards = C('As Ad');

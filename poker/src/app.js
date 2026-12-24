@@ -577,6 +577,62 @@ $('prevStep').onclick = () => { frame = Math.max(0, frame - 1); renderFrame(); }
 $('nextStep').onclick = () => { frame = Math.min(frames.length - 1, frame + 1); renderFrame(); };
 
 /* ---------- Tablas ---------- */
+const SPOT_NAMES = { btn: 'Botón, nadie ha entrado', utg: 'UTG (primero), nadie ha entrado', hj: 'HJ, nadie ha entrado', co: 'CO, nadie ha entrado', sb: 'Ciega pequeña, todos se han tirado',
+  bbBtn: 'Ciega grande contra subida del botón', bbSb: 'Ciega grande contra subida de la ciega pequeña', bbUtg: 'Ciega grande contra subida del UTG', btnCo: 'Botón contra subida del CO', bbPush: 'Ciega grande contra all-in del botón' };
+const ACTIONS = { raise: ['Sube', 'a-raise'], allin: ['All-in', 'a-allin'], call: ['Iguala', 'a-call'], check: ['Pasa', 'a-check'], fold: ['Tira', 'a-fold'] };
+/* Resume casillas como en los libros: «77+», «A2s+», «KTo-K8o» */
+function compact(keys) {
+  const has = new Set(keys), R = E.RANKS, out = [];
+  const runs = (list, top) => {
+    let start = -1;
+    for (let i = 0; i <= list.length; i++) {
+      if (i < list.length && has.has(list[i])) { if (start < 0) start = i; continue; }
+      if (start < 0) continue;
+      const a = list[start], b = list[i - 1];
+      out.push(a === b ? a : start === 0 && top ? b + '+' : a + '-' + b);
+      start = -1;
+    }
+  };
+  runs(Array.from({ length: 13 }, (_, i) => R[12 - i] + R[12 - i]), true);
+  for (const t of ['s', 'o']) for (let h = 12; h > 0; h--) runs(Array.from({ length: h }, (_, i) => R[h] + R[h - 1 - i] + t), true);
+  return out.join(', ');
+}
+const charts = {};
+function renderChart() {
+  const table = $('cTable').value, three = table === 'expresso' || table === 'trident', players = three ? 3 : 6;
+  const spot = $('cSpot').value, depth = +$('cDepth').value;
+  const ante = table !== 'expresso';
+  const id = [players, spot, depth, ante].join();
+  const data = charts[id] || (charts[id] = E.chart(players, spot, depth, ante));
+  const g = $('chart'); g.textContent = '';
+  for (let r = 14; r >= 2; r--) for (let c = 14; c >= 2; c--) {
+    const k = E.RANKS[Math.max(r, c) - 2] + E.RANKS[Math.min(r, c) - 2] + (r === c ? '' : r > c ? 's' : 'o');
+    g.append(el('div', ACTIONS[data[k]][1], k));
+  }
+  const legend = $('legend'), lists = $('lists'); legend.textContent = ''; lists.textContent = '';
+  for (const [act, [name, cls]] of Object.entries(ACTIONS)) {
+    const keys = Object.keys(data).filter(k => data[k] === act);
+    if (!keys.length) continue;
+    const share = keys.reduce((s, k) => s + (k.length === 2 ? 6 : k[2] === 's' ? 4 : 12), 0) / 1326;
+    const chip = el('span', cls, `${name} ${Math.round(share * 100)}%`);
+    chip.style.background = { raise: 'var(--accent)', allin: '#d4302b', call: '#1f9d57', check: '#1d6fb8', fold: 'var(--panel2)' }[act];
+    chip.style.color = act === 'raise' ? '#111' : '#fff';
+    legend.append(chip);
+    const row = el('div', 'list');
+    row.append(el('b', '', name + ': '), act === 'fold' ? 'todas las demás.' : compact(keys));
+    lists.append(row);
+  }
+}
+function fillChartOptions() {
+  const three = ['expresso', 'trident'].includes($('cTable').value);
+  const spot = $('cSpot'); spot.textContent = '';
+  Object.keys(E.SPOTS[three ? 3 : 6]).forEach(k => spot.append(new Option(SPOT_NAMES[k], k)));
+  const depth = $('cDepth'); depth.textContent = '';
+  (three ? [[25, '25 ciegas (inicio)'], [15, '15 ciegas'], [10, '10 ciegas'], [6, '6 ciegas']] : [[100, '100 ciegas (inicio)'], [40, '40 ciegas'], [20, '20 ciegas'], [10, '10 ciegas']])
+    .forEach(([v, t]) => depth.append(new Option(t, v)));
+}
+$('cTable').onchange = () => { fillChartOptions(); renderChart(); };
+$('cSpot').onchange = $('cDepth').onchange = renderChart;
 function renderRanges() {
   const back = +$('back').value, bb = +$('rbb').value || 50;
   const short = bb <= 12;
@@ -600,5 +656,5 @@ function show(tab) {
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => show(b.dataset.tab));
 $('start').onclick = start;
 $('student').onchange = () => { feedback = ''; if (hand) render(); };
-renderSetup(); renderSaved(); renderSource(); renderRanges();
+renderSetup(); renderSaved(); renderSource(); renderRanges(); fillChartOptions(); renderChart();
 })();

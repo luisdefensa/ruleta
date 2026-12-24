@@ -406,6 +406,8 @@ function advise(h, opts = {}) {
     const key = handKey(p.cards[0], p.cards[1]);
     why.push(`Posición ${pos}. Tu ${key} está en el ${Math.max(1, Math.round(pctl))}% mejor. Pila efectiva: ${Math.round(eff)} ciegas.`);
     if (h.raises === 0) {
+      /* Las parejas, también las pequeñas, se abren desde las últimas posiciones */
+      const latePair = key.length === 2 && back <= 3;
       if (pos === 'BB' && l.canCheck) {
         if (pctl <= 14) { why.push('Han entrado sin subir: sube por valor.'); return raiseTo(bb * (3.5 + h.limpers)); }
         why.push('Ves el flop gratis.'); return out('check');
@@ -413,10 +415,10 @@ function advise(h, opts = {}) {
       if (eff <= 12) {
         const push = pushPct(back, eff, h.ante > 0, headsUp);
         why.push(`Con pila corta: all-in o fuera. Desde aquí se empuja el ${Math.round(push)}% mejor.`);
-        return pctl <= push ? raiseTo(l.maxTo) : passive();
+        return pctl <= push || latePair ? raiseTo(l.maxTo) : passive();
       }
       const open = openPct(back, headsUp), range = h.limpers ? open * 0.7 : open;
-      if (pctl <= range) {
+      if (pctl <= range || (latePair && !h.limpers)) {
         why.push(h.limpers ? 'Hay gente que solo ha igualado: sube grande para aislarla.' : `Nadie ha subido: desde aquí se abre el ${Math.round(open)}% mejor. Entra subiendo, nunca solo igualando.`);
         const size = h.limpers ? 3.5 + h.limpers : pos === 'SB' ? 3 : h.ante ? 2.2 : 2.5;
         return raiseTo(bb * size);
@@ -438,7 +440,11 @@ function advise(h, opts = {}) {
       why.push('Mano muy superior a las que suben desde ahí: resube por valor.');
       return raiseTo(eff <= 25 ? l.maxTo : h.currentBet * (ip ? 3 : 4));
     }
-    if (eff <= 15) { why.push('Con pila corta, contra una subida es all-in o fuera.'); return pctl <= value * 2 ? raiseTo(l.maxTo) : passive(); }
+    if (eff <= 15) {
+      if (pctl <= value * 2 || (pos === 'BB' && eff <= 6 && pctl <= wide)) { why.push('Con pila corta y mano fuerte para su subida: all-in.'); return raiseTo(l.maxTo); }
+      if (pos === 'BB' && pctl <= wide && need <= 0.42) { why.push(`Ya tienes la ciega puesta: paga, el precio (${pc(need)}) es bueno.`); return stay(); }
+      why.push('Con pila corta, fuera de la ciega grande es all-in o fuera.'); return passive();
+    }
     if (/^A[2-5]s$/.test(key) && theirs >= 27 && back <= 2 && opps.length <= 3) {
       why.push('Resube como farol: tu As frena sus mejores manos y puedes ligar color o escalera.');
       return raiseTo(h.currentBet * (ip ? 3 : 4));
@@ -485,6 +491,34 @@ function advise(h, opts = {}) {
   return out('fold');
 }
 
+/* ---------- Chuletas de preflop ----------
+   Pregunta al propio consejo qué hacer con cada una de las 169 manos, así la tabla
+   y la mesa dicen siempre lo mismo. Con el botón en el asiento 0. */
+const SPOTS = {
+  3: { btn: { seat: 0 }, sb: { seat: 1 }, bbBtn: { seat: 2, by: 0 }, bbSb: { seat: 2, by: 1 }, bbPush: { seat: 2, by: 0, shove: true } },
+  6: { btn: { seat: 0 }, utg: { seat: 3 }, hj: { seat: 4 }, co: { seat: 5 }, sb: { seat: 1 }, bbBtn: { seat: 2, by: 0 }, bbUtg: { seat: 2, by: 3 }, btnCo: { seat: 0, by: 5 }, bbPush: { seat: 2, by: 0, shove: true } }
+};
+function chart(players, spot, depth, ante) {
+  const cfg = SPOTS[players][spot];
+  const h = newHand({ players: Array.from({ length: players }, (_, i) => ({ name: 'P' + i, stack: depth * 20 })), button: 0, sb: 10, bb: 20, ante: ante ? 3 : 0 });
+  while (h.toAct !== cfg.seat) {
+    const l = legal(h);
+    if (h.toAct === cfg.by) act(h, 'raise', cfg.shove ? l.maxTo : ante ? 44 : 50);
+    else act(h, l.canCheck ? 'check' : 'fold');
+  }
+  let seed = 11;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const big = legal(h).toCall >= 0.4 * h.players[cfg.seat].stack;
+  const out = {};
+  for (const key of ORDER) {
+    const hi = RANKS.indexOf(key[0]) * 4, lo = RANKS.indexOf(key[1]) * 4;
+    h.players[cfg.seat].cards = [hi, key[2] === 's' ? lo : lo + 1];
+    const a = advise(h, { iters: big ? 700 : 1, rnd });
+    out[key] = a.action === 'raise' ? (a.to >= legal(h).maxTo ? 'allin' : 'raise') : a.action;
+  }
+  return out;
+}
+
 /* ---------- Rivales virtuales ---------- */
 const STYLES = {
   solido: { name: 'Sólido', play: 22, raise: 16, aggr: 0.6, sticky: 0 },
@@ -518,6 +552,6 @@ function botAction(h, rnd = Math.random) {
 }
 
 const API = { RANKS, SUITS, card, rankOf, suitOf, evaluate, category, CATS, PCT, handKey, percentile, draws,
-  equity, icm, wetness, pushPct, parseLevels, levelAt, levelIndex, doubling, formatLevels, newHand, openStreet, legal, act, potTotal, sidePots, position, openPct, advise, STYLES, botAction };
+  equity, icm, chart, SPOTS, wetness, pushPct, parseLevels, levelAt, levelIndex, doubling, formatLevels, newHand, openStreet, legal, act, potTotal, sidePots, position, openPct, advise, STYLES, botAction };
 if (typeof module !== 'undefined') module.exports = API; else root.Engine = API;
 })(this);

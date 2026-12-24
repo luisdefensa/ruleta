@@ -49,6 +49,10 @@ input[type=checkbox]{width:auto;padding:0;margin-right:4px;vertical-align:middle
 .players{display:grid;grid-template-columns:62px 1fr 110px 80px;gap:5px;align-items:center}.players input,.players select{min-width:0;width:100%;padding:7px}
 .grid13{display:grid;grid-template-columns:repeat(13,1fr);gap:2px}.grid13 div{aspect-ratio:1;display:grid;place-items:center;font-size:clamp(7px,2.1vw,12px);background:var(--panel2);border-radius:3px}
 .grid13 div.in{background:var(--accent);color:#111;font-weight:800}
+.grid13 div.a-raise{background:var(--accent);color:#111;font-weight:800}.grid13 div.a-allin{background:#d4302b;color:#fff;font-weight:800}
+.grid13 div.a-call{background:#1f9d57;color:#fff;font-weight:800}.grid13 div.a-check{background:#1d6fb8;color:#fff;font-weight:800}.grid13 div.a-fold{color:var(--muted)}
+.legend{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 6px;font-size:12px}.legend span{border-radius:99px;padding:2px 9px;font-weight:800}
+.list{margin-top:8px;font-size:13px}#ranges .row>label{min-width:140px}
 .ok{color:var(--green)}.ko{color:var(--red)}
 @media(max-width:480px){.table{height:clamp(360px,53vh,440px);margin:0 0 6px}
 .seat{width:70px}.plate{border-width:1px;padding:0 2px 1px}.plate .pname{font-size:9px}.plate .pstack{font-size:12px}.cards{height:22px}.seat .card{width:19px;height:26px;font-size:10px}
@@ -120,6 +124,12 @@ input[type=checkbox]{width:auto;padding:0;margin-right:4px;vertical-align:middle
 </section>
 
 <section id="ranges" class="page">
+<div class="panel"><b>Qué hacer antes del flop</b><div class="row" style="margin-top:8px">
+<label>Partida<select id="cTable"><option value="expresso">Expresso (3 jugadores)</option><option value="trident">Trident Space KO (3 jugadores)</option><option value="spaceko">Space KO (6 jugadores)</option><option value="pro">Torneos Pro (6 jugadores)</option></select></label>
+<label>Situación<select id="cSpot"></select></label>
+<label>Tu pila<select id="cDepth"></select></label>
+</div><div id="legend" class="legend"></div><div class="grid13" id="chart"></div><div id="lists"></div>
+<div class="muted" style="margin-top:6px">Es una base para estudiar y memorizar, no un «siempre» absoluto. No cuenta recompensas KO ni premios (ICM). Arriba a la derecha, mismo palo (s); abajo a la izquierda, distinto palo (o).</div></div>
 <div class="panel"><div class="row">
 <label>Jugadores que hablan después de ti<select id="back"><option value="1">1 (ciega pequeña)</option><option value="2" selected>2 (botón)</option><option value="3">3 (CO)</option><option value="4">4 (HJ)</option><option value="5">5</option><option value="6">6</option><option value="8">7 o más</option></select></label>
 <label>Tu pila en ciegas<input id="rbb" type="number" value="50" min="1"></label>
