@@ -429,6 +429,7 @@ function advise(h, opts = {}) {
     const agg = h.players[h.aggressor] || opps[0];
     const theirs = agg.pre.raises >= 2 ? 5 : openPct(agg.pre.back || 3);
     if (h.raises >= 2) {
+      if (/^AK/.test(key) && eff <= 40) { why.push('Con AK y 40 ciegas o menos, ante una resubida vas all-in.'); return raiseTo(l.maxTo); }
       if (pctl <= 2.6) { why.push('Ante una resubida, con la élite vuelves a subir.'); return raiseTo(eff <= 120 ? l.maxTo : h.currentBet * 2.3); }
       if (pctl <= 6 && need < 0.4) { why.push('Lo bastante fuerte para pagar la resubida.'); return stay(); }
       why.push('Ante dos subidas esta mano pierde dinero a la larga.'); return passive();

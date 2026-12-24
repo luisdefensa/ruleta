@@ -93,6 +93,15 @@ test('chuletas de preflop', () => {
   assert.ok(Object.values(E.chart(3, 'bbBtn', 15, false)).includes('call'));
   assert.equal(E.chart(3, 'btn', 10, false).AA, 'allin');
 });
+test('AK va all-in ante una resubida con pila corta', () => {
+  for (const cards of ['As Kd', 'As Ks']) {
+    const h = mk([500, 500, 500], { sb: 10, bb: 20 });
+    E.act(h, 'fold'); h.players[1].cards = C(cards);
+    E.act(h, 'raise', 60); E.act(h, 'raise', 180);
+    const a = E.advise(h, { iters: 100 });
+    assert.equal(a.action, 'raise'); assert.equal(a.to, 500);
+  }
+});
 test('consejos con sentido', () => {
   const h = mk([200, 200, 200, 200, 200, 200]);
   h.players[h.toAct].cards = C('As Ad');
