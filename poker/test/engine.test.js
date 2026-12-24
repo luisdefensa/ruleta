@@ -110,6 +110,20 @@ test('porcentajes de jugada', () => {
   assert.ok(Math.abs(o.me.reduce((a, b) => a + b) - 1) < 1e-9);
   assert.ok(o.opp[1] > 0.2 && o.rivals === 1);
 });
+test('entrenador de outs', () => {
+  assert.equal(E.outsFor(C('9h 8s'), C('7d 6c 2h')).length, 8);
+  assert.equal(E.outsFor(C('Ah 9h'), C('2h 7h Kc')).length, 9);
+  assert.equal(E.outsFor(C('9h 8h'), C('7h 6h 2c')).length, 15);
+  let seed = 1; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const seen = new Set();
+  for (let i = 0; i < 60; i++) {
+    const d = E.outsDrill(rnd);
+    seen.add(d.outs.length);
+    assert.equal(d.rule, d.outs.length * (d.board.length === 3 ? 4 : 2));
+    assert.ok(d.exact > 0.07 && d.exact < 0.56);
+  }
+  assert.equal(seen.size, E.OUT_COUNTS.length);
+});
 test('consejos con sentido', () => {
   const h = mk([200, 200, 200, 200, 200, 200]);
   h.players[h.toAct].cards = C('As Ad');

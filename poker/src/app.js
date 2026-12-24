@@ -758,6 +758,61 @@ function renderWords() {
 $('search').oninput = renderWords;
 renderWords();
 
+/* ---------- Entrenador de outs ---------- */
+let drill = null, drillScore = load('mesaOuts') || { ok: 0, total: 0, streak: 0 };
+const rankText = c => E.RANKS[E.rankOf(c) - 2].replace('T', '10');
+function explainOuts(d) {
+  const all = d.hole.concat(d.board);
+  const flush = d.outs.filter(c => [5, 8].includes(E.category(E.evaluate(all.concat(c)))));
+  const straight = d.outs.filter(c => !flush.includes(c));
+  const parts = [];
+  if (flush.length) parts.push(`Color: quedan ${flush.length} ${SYM[E.suitOf(flush[0])]}.`);
+  if (straight.length) parts.push(`Escalera: ${straight.length} carta${straight.length > 1 ? 's' : ''} más (${[...new Set(straight.map(rankText))].join(' y ')}${flush.length ? ', sin repetir las del color' : ''}).`);
+  const flop = d.board.length === 3;
+  parts.push(`Total: ${d.outs.length} outs. ${flop ? 'En el flop, por 4' : 'En el turn, por 2'}: ${d.outs.length} × ${flop ? 4 : 2} = ${d.rule}%. El cálculo exacto es ${Math.round(d.exact * 100)}%.`);
+  return parts;
+}
+function newDrill() { drill = { ...E.outsDrill(), outsPick: null, pctPick: null }; renderDrill(); }
+function renderDrill() {
+  const d = drill, box = $('drillBody'), flop = d.board.length === 3;
+  box.textContent = '';
+  const cards = (title, list) => { const r = el('div', 'drillrow'); r.append(el('div', 'muted', title)); list.forEach(c => r.append(cardEl(c))); box.append(r); };
+  cards('Tus cartas', d.hole);
+  cards(flop ? 'Flop (faltan turn y river)' : 'Turn (falta el river)', d.board);
+  const picks = (question, options, key, right, suffix) => {
+    box.append(el('div', 'drillrow', question));
+    const row = el('div', 'picks');
+    options.forEach(v => {
+      const done = d[key] != null;
+      const b = el('button', done && v === right ? 'good' : done && v === d[key] ? 'bad' : '', v + suffix);
+      b.disabled = done;
+      b.onclick = () => {
+        d[key] = v;
+        if (key === 'pctPick') {
+          const ok = d.outsPick === d.outs.length && v === d.rule;
+          drillScore = { ok: drillScore.ok + (ok ? 1 : 0), total: drillScore.total + 1, streak: ok ? drillScore.streak + 1 : 0 };
+          store('mesaOuts', drillScore);
+        }
+        renderDrill();
+      };
+      row.append(b);
+    });
+    box.append(row);
+  };
+  picks('1. ¿Cuántos outs tienes para escalera o color?', E.OUT_COUNTS, 'outsPick', d.outs.length, '');
+  if (d.outsPick != null) picks(flop ? '2. ¿Qué porcentaje tienes de ligar entre turn y river?' : '2. ¿Qué porcentaje tienes de ligar en el river?', E.OUT_COUNTS.map(n => n * (flop ? 4 : 2)), 'pctPick', d.rule, '%');
+  if (d.pctPick != null) {
+    const ok = d.outsPick === d.outs.length && d.pctPick === d.rule;
+    box.append(el('div', 'drillrow ' + (ok ? 'ok' : 'bad'), ok ? '✓ Bien.' : '✗ Casi. Mira cómo sale:'));
+    explainOuts(d).forEach(t => box.append(el('div', '', t)));
+    const next = el('button', 'primary drillrow', 'Siguiente mano');
+    next.onclick = newDrill;
+    box.append(next);
+  }
+  box.append(el('div', 'muted drillrow', `Aciertos: ${drillScore.ok} de ${drillScore.total} · Racha: ${drillScore.streak}`));
+}
+$('drill').addEventListener('toggle', () => { if ($('drill').open && !drill) newDrill(); });
+
 function show(tab) {
   window.scrollTo(0, 0);
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === tab));

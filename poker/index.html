@@ -52,7 +52,7 @@ input[type=checkbox]{width:auto;padding:0;margin-right:4px;vertical-align:middle
 .grid13 div.a-raise{background:var(--accent);color:#111;font-weight:800}.grid13 div.a-allin{background:#d4302b;color:#fff;font-weight:800}
 .grid13 div.a-call{background:#1f9d57;color:#fff;font-weight:800}.grid13 div.a-check{background:#1d6fb8;color:#fff;font-weight:800}.grid13 div.a-fold{color:var(--muted)}
 .legend{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 6px;font-size:12px}.legend span{border-radius:99px;padding:2px 9px;font-weight:800}
-.list{margin-top:8px;font-size:13px}.odds{display:grid;grid-template-columns:1fr 70px 90px;padding:3px 0;border-bottom:1px solid var(--line);font-size:13px}.odds>:not(:first-child){text-align:right}.odds.head{color:var(--muted);font-size:11px}.odds.now{color:var(--accent)}.term{padding:7px 0;border-bottom:1px solid var(--line)}.term:last-child{border:0}.term b{color:var(--accent)}.term .ex{color:var(--muted);font-size:12px}#ranges .row>label{min-width:140px}
+.list{margin-top:8px;font-size:13px}#drill summary{cursor:pointer}.drillrow{margin-top:8px}.drillrow .card{width:40px;height:54px;font-size:19px}.picks{display:flex;gap:6px;margin-top:6px}.picks button{flex:1;min-height:42px;padding:6px 2px}.picks button.good{background:#12803f;color:#fff}.picks button.bad{background:#a3222f;color:#fff}.picks button.good,.picks button.bad{opacity:1}.odds{display:grid;grid-template-columns:1fr 70px 90px;padding:3px 0;border-bottom:1px solid var(--line);font-size:13px}.odds>:not(:first-child){text-align:right}.odds.head{color:var(--muted);font-size:11px}.odds.now{color:var(--accent)}.term{padding:7px 0;border-bottom:1px solid var(--line)}.term:last-child{border:0}.term b{color:var(--accent)}.term .ex{color:var(--muted);font-size:12px}#ranges .row>label{min-width:140px}
 .ok{color:var(--green)}.ko{color:var(--red)}
 @media(max-width:480px){.table{height:clamp(360px,53vh,440px);margin:0 0 6px}
 .seat{width:70px}.plate{border-width:1px;padding:0 2px 1px}.plate .pname{font-size:9px}.plate .pstack{font-size:12px}.cards{height:22px}.seat .card{width:19px;height:26px;font-size:10px}
@@ -126,6 +126,7 @@ input[type=checkbox]{width:auto;padding:0;margin-right:4px;vertical-align:middle
 </section>
 
 <section id="ranges" class="page">
+<details id="drill" class="panel"><summary><b>Entrenador de outs</b> <span class="muted">calcula de cabeza</span></summary><div id="drillBody"></div></details>
 <div class="panel"><b>Qué hacer antes del flop</b><div class="row" style="margin-top:8px">
 <label>Partida<select id="cTable"><option value="expresso">Expresso (3 jugadores)</option><option value="trident">Trident Space KO (3 jugadores)</option><option value="spaceko">Space KO (6 jugadores)</option><option value="pro">Torneos Pro (6 jugadores)</option></select></label>
 <label>Situación<select id="cSpot"></select></label>
@@ -505,6 +506,32 @@ function inPosition(h, seat) {
   return h.players.every((q, j) => j === seat || q.folded || dist(j) < dist(seat));
 }
 const pc = x => Math.round(x * 100) + '%';
+/* Cartas que, saliendo ahora, te dan escalera o color usando las tuyas */
+function outsFor(hole, board) {
+  const used = new Set(hole.concat(board)), out = [];
+  for (let c = 0; c < 52; c++) {
+    if (used.has(c)) continue;
+    const mine = evaluate(hole.concat(board, c));
+    if (category(mine) >= 4 && mine > evaluate(board.concat(c))) out.push(c);
+  }
+  return out;
+}
+/* Ejercicio al azar: flop o turn con proyecto de 4, 8, 9, 12 o 15 outs */
+const OUT_COUNTS = [4, 8, 9, 12, 15];
+function outsDrill(rnd = Math.random) {
+  const want = OUT_COUNTS[Math.floor(rnd() * OUT_COUNTS.length)], size = rnd() < 0.65 ? 3 : 4;
+  for (;;) {
+    const deck = [];
+    while (deck.length < 2 + size) { const c = Math.floor(rnd() * 52); if (!deck.includes(c)) deck.push(c); }
+    const hole = deck.slice(0, 2), board = deck.slice(2);
+    if (new Set(board.map(rankOf)).size < board.length || category(evaluate(deck)) > 1) continue;
+    const outs = outsFor(hole, board);
+    if (outs.length !== want) continue;
+    const left = 52 - deck.length;
+    const exact = size === 3 ? 1 - ((left - want) / left) * ((left - 1 - want) / (left - 1)) : want / left;
+    return { hole, board, outs, rule: want * (size === 3 ? 4 : 2), exact };
+  }
+}
 /* Con qué jugada se acaba en el river: tú, y al menos uno de los rivales que siguen.
    Solo usa tus cartas y las comunes; las de los rivales se reparten según lo que han hecho. */
 function outcomes(h, seat, iters = 3000, rnd = Math.random) {
@@ -708,7 +735,7 @@ function botAction(h, rnd = Math.random) {
 }
 
 const API = { RANKS, SUITS, card, rankOf, suitOf, evaluate, category, CATS, PCT, handKey, percentile, draws,
-  equity, outcomes, icm, chart, SPOTS, wetness, pushPct, parseLevels, levelAt, levelIndex, doubling, formatLevels, newHand, openStreet, legal, act, potTotal, sidePots, position, openPct, advise, STYLES, botAction };
+  equity, outcomes, outsFor, outsDrill, OUT_COUNTS, icm, chart, SPOTS, wetness, pushPct, parseLevels, levelAt, levelIndex, doubling, formatLevels, newHand, openStreet, legal, act, potTotal, sidePots, position, openPct, advise, STYLES, botAction };
 if (typeof module !== 'undefined') module.exports = API; else root.Engine = API;
 })(this);
 </script>
@@ -1576,6 +1603,61 @@ function renderWords() {
 }
 $('search').oninput = renderWords;
 renderWords();
+
+/* ---------- Entrenador de outs ---------- */
+let drill = null, drillScore = load('mesaOuts') || { ok: 0, total: 0, streak: 0 };
+const rankText = c => E.RANKS[E.rankOf(c) - 2].replace('T', '10');
+function explainOuts(d) {
+  const all = d.hole.concat(d.board);
+  const flush = d.outs.filter(c => [5, 8].includes(E.category(E.evaluate(all.concat(c)))));
+  const straight = d.outs.filter(c => !flush.includes(c));
+  const parts = [];
+  if (flush.length) parts.push(`Color: quedan ${flush.length} ${SYM[E.suitOf(flush[0])]}.`);
+  if (straight.length) parts.push(`Escalera: ${straight.length} carta${straight.length > 1 ? 's' : ''} más (${[...new Set(straight.map(rankText))].join(' y ')}${flush.length ? ', sin repetir las del color' : ''}).`);
+  const flop = d.board.length === 3;
+  parts.push(`Total: ${d.outs.length} outs. ${flop ? 'En el flop, por 4' : 'En el turn, por 2'}: ${d.outs.length} × ${flop ? 4 : 2} = ${d.rule}%. El cálculo exacto es ${Math.round(d.exact * 100)}%.`);
+  return parts;
+}
+function newDrill() { drill = { ...E.outsDrill(), outsPick: null, pctPick: null }; renderDrill(); }
+function renderDrill() {
+  const d = drill, box = $('drillBody'), flop = d.board.length === 3;
+  box.textContent = '';
+  const cards = (title, list) => { const r = el('div', 'drillrow'); r.append(el('div', 'muted', title)); list.forEach(c => r.append(cardEl(c))); box.append(r); };
+  cards('Tus cartas', d.hole);
+  cards(flop ? 'Flop (faltan turn y river)' : 'Turn (falta el river)', d.board);
+  const picks = (question, options, key, right, suffix) => {
+    box.append(el('div', 'drillrow', question));
+    const row = el('div', 'picks');
+    options.forEach(v => {
+      const done = d[key] != null;
+      const b = el('button', done && v === right ? 'good' : done && v === d[key] ? 'bad' : '', v + suffix);
+      b.disabled = done;
+      b.onclick = () => {
+        d[key] = v;
+        if (key === 'pctPick') {
+          const ok = d.outsPick === d.outs.length && v === d.rule;
+          drillScore = { ok: drillScore.ok + (ok ? 1 : 0), total: drillScore.total + 1, streak: ok ? drillScore.streak + 1 : 0 };
+          store('mesaOuts', drillScore);
+        }
+        renderDrill();
+      };
+      row.append(b);
+    });
+    box.append(row);
+  };
+  picks('1. ¿Cuántos outs tienes para escalera o color?', E.OUT_COUNTS, 'outsPick', d.outs.length, '');
+  if (d.outsPick != null) picks(flop ? '2. ¿Qué porcentaje tienes de ligar entre turn y river?' : '2. ¿Qué porcentaje tienes de ligar en el river?', E.OUT_COUNTS.map(n => n * (flop ? 4 : 2)), 'pctPick', d.rule, '%');
+  if (d.pctPick != null) {
+    const ok = d.outsPick === d.outs.length && d.pctPick === d.rule;
+    box.append(el('div', 'drillrow ' + (ok ? 'ok' : 'bad'), ok ? '✓ Bien.' : '✗ Casi. Mira cómo sale:'));
+    explainOuts(d).forEach(t => box.append(el('div', '', t)));
+    const next = el('button', 'primary drillrow', 'Siguiente mano');
+    next.onclick = newDrill;
+    box.append(next);
+  }
+  box.append(el('div', 'muted drillrow', `Aciertos: ${drillScore.ok} de ${drillScore.total} · Racha: ${drillScore.streak}`));
+}
+$('drill').addEventListener('toggle', () => { if ($('drill').open && !drill) newDrill(); });
 
 function show(tab) {
   window.scrollTo(0, 0);

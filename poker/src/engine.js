@@ -359,6 +359,32 @@ function inPosition(h, seat) {
   return h.players.every((q, j) => j === seat || q.folded || dist(j) < dist(seat));
 }
 const pc = x => Math.round(x * 100) + '%';
+/* Cartas que, saliendo ahora, te dan escalera o color usando las tuyas */
+function outsFor(hole, board) {
+  const used = new Set(hole.concat(board)), out = [];
+  for (let c = 0; c < 52; c++) {
+    if (used.has(c)) continue;
+    const mine = evaluate(hole.concat(board, c));
+    if (category(mine) >= 4 && mine > evaluate(board.concat(c))) out.push(c);
+  }
+  return out;
+}
+/* Ejercicio al azar: flop o turn con proyecto de 4, 8, 9, 12 o 15 outs */
+const OUT_COUNTS = [4, 8, 9, 12, 15];
+function outsDrill(rnd = Math.random) {
+  const want = OUT_COUNTS[Math.floor(rnd() * OUT_COUNTS.length)], size = rnd() < 0.65 ? 3 : 4;
+  for (;;) {
+    const deck = [];
+    while (deck.length < 2 + size) { const c = Math.floor(rnd() * 52); if (!deck.includes(c)) deck.push(c); }
+    const hole = deck.slice(0, 2), board = deck.slice(2);
+    if (new Set(board.map(rankOf)).size < board.length || category(evaluate(deck)) > 1) continue;
+    const outs = outsFor(hole, board);
+    if (outs.length !== want) continue;
+    const left = 52 - deck.length;
+    const exact = size === 3 ? 1 - ((left - want) / left) * ((left - 1 - want) / (left - 1)) : want / left;
+    return { hole, board, outs, rule: want * (size === 3 ? 4 : 2), exact };
+  }
+}
 /* Con qué jugada se acaba en el river: tú, y al menos uno de los rivales que siguen.
    Solo usa tus cartas y las comunes; las de los rivales se reparten según lo que han hecho. */
 function outcomes(h, seat, iters = 3000, rnd = Math.random) {
@@ -562,6 +588,6 @@ function botAction(h, rnd = Math.random) {
 }
 
 const API = { RANKS, SUITS, card, rankOf, suitOf, evaluate, category, CATS, PCT, handKey, percentile, draws,
-  equity, outcomes, icm, chart, SPOTS, wetness, pushPct, parseLevels, levelAt, levelIndex, doubling, formatLevels, newHand, openStreet, legal, act, potTotal, sidePots, position, openPct, advise, STYLES, botAction };
+  equity, outcomes, outsFor, outsDrill, OUT_COUNTS, icm, chart, SPOTS, wetness, pushPct, parseLevels, levelAt, levelIndex, doubling, formatLevels, newHand, openStreet, legal, act, potTotal, sidePots, position, openPct, advise, STYLES, botAction };
 if (typeof module !== 'undefined') module.exports = API; else root.Engine = API;
 })(this);
