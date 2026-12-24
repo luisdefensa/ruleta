@@ -20,9 +20,11 @@ button{cursor:pointer;font-weight:700}button:disabled{opacity:.35;cursor:default
 .felt{position:absolute;inset:11% 13% 12%;border-radius:45%;background:radial-gradient(#12714f,#0a4532);border:8px solid #2a1d14}
 .center{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);text-align:center;width:72%}
 .seat{position:absolute;transform:translate(-50%,-50%);width:86px;background:var(--panel);border:2px solid var(--line);border-radius:11px;padding:4px;text-align:center;font-size:11px}
-.seat.turn{border-color:var(--accent);box-shadow:0 0 12px var(--accent)}.seat.fold{opacity:.4}.seat.hero{width:104px;background:var(--panel2)}
+.seat.turn{border-color:var(--accent);box-shadow:0 0 12px var(--accent)}.seat.fold>:not(.tag):not(.dealer){opacity:.4}.seat.fold{border-color:#16243a;background:#0b1422}.seat.hero{width:104px;background:var(--panel2)}
 .seat b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bet{color:var(--accent);font-weight:800;min-height:15px}.dealer{position:absolute;top:-8px;right:-6px;background:#fff;color:#111;border-radius:50%;padding:0 4px;font-size:10px;font-weight:900}
+.bet{color:var(--accent);font-weight:800}
+.tag{position:absolute;top:calc(100% + 2px);left:50%;transform:translateX(-50%);white-space:nowrap;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:800;color:#fff;background:#475569;z-index:2}
+.tag.call{background:#15803d}.tag.raise{background:#c2620c}.tag.allin{background:#c0202c}.tag.check{background:#1d6fb8}.tag.blind{background:#0b1220;color:var(--accent);border:1px solid var(--line)}.dealer{position:absolute;top:-8px;right:-6px;background:#fff;color:#111;border-radius:50%;padding:0 4px;font-size:10px;font-weight:900}
 .card{display:inline-grid;place-items:center;width:26px;height:36px;margin:1px;border-radius:5px;background:#fff;color:#111;font-weight:900;font-size:13px;line-height:1;vertical-align:middle}
 .card.h{color:#d4202f}.card.d{color:#1565c0}.card.c{color:#12803f}.card.back{background:repeating-linear-gradient(45deg,#8b2430,#8b2430 3px,#6d1b25 3px,#6d1b25 6px)}
 .hero .card,.center .card{width:34px;height:47px;font-size:17px}.hero .card{width:31px;height:42px;font-size:15px}
@@ -37,11 +39,11 @@ input[type=checkbox]{width:auto;padding:0;margin-right:4px;vertical-align:middle
 .grid13 div.in{background:var(--accent);color:#111;font-weight:800}
 .ok{color:var(--green)}.ko{color:var(--red)}
 @media(max-width:480px){.table{height:clamp(350px,52vh,430px);margin:0 0 6px}.felt{inset:11% 12% 12%}
-.seat{width:70px;font-size:9px;line-height:1.2;padding:2px;border-width:1px}.seat.hero{width:96px;margin-top:-9px}.seat .card{width:17px;height:23px;font-size:9px}.hero .card{width:28px;height:36px;font-size:14px}.bet{min-height:11px}
+.seat{width:70px;font-size:9px;line-height:1.2;padding:2px;border-width:1px}.seat.hero{width:96px;margin-top:-18px}.tag{font-size:9px;padding:0 5px}.seat .card{width:17px;height:23px;font-size:9px}.hero .card{width:28px;height:36px;font-size:14px}.bet{min-height:11px}
 .center .card{width:28px;height:39px;font-size:14px}
 .app{padding:6px}h1{display:none}.tabs{margin-bottom:5px}.tabs button{padding:6px 9px;font-size:12px}
 #play .advice{max-height:84px;overflow:auto;padding:6px 8px;margin-bottom:6px;font-size:12px}#play .advice .big{font-size:17px}
-@media(max-width:370px){.seat{width:64px}}
+@media(max-width:370px){.seat{width:64px}.table{height:342px}}
 #play .sizes{margin:0 0 6px;gap:4px}#play .sizes button{padding:5px 2px}#play .sizes input{padding:5px}#play .actions button{min-height:44px}}
 #play .row>label{flex:0 0 auto;flex-direction:row;align-items:center;min-width:0}
 .hidden{display:none!important}
@@ -85,7 +87,10 @@ input[type=checkbox]{width:auto;padding:0;margin-right:4px;vertical-align:middle
 </section>
 
 <section id="review" class="page">
-<div class="panel"><b>Repasa manos ya jugadas</b><div class="muted">Elige los archivos de historial que guarda Winamax. Solo se leen manos terminadas y nada sale de tu dispositivo.</div>
+<div class="panel"><b>Tus manos de la mesa</b><div class="muted">Se guardan solas, también en modo alumno (las últimas 300).</div>
+<button id="mine" class="primary" style="width:100%;margin-top:8px">Mis manos de entrenamiento</button>
+<div class="row" style="margin-top:8px;justify-content:space-between"><label class="muted"><input type="checkbox" id="onlyBad"> Solo donde fallé</label><button id="wipe">Borrar</button></div></div>
+<div class="panel"><b>Historiales de Winamax</b><div class="muted">Elige los archivos de historial que guarda Winamax. Solo se leen manos terminadas y nada sale de tu dispositivo.</div>
 <input id="files" type="file" multiple accept=".txt,text/plain" style="width:100%;margin-top:8px"></div>
 <div id="stats" class="panel hidden"></div>
 <div id="replayNav" class="hidden">
@@ -143,25 +148,12 @@ function evaluate(cards) {
 const CATS = ['carta alta', 'pareja', 'dobles parejas', 'trío', 'escalera', 'color', 'full', 'póker', 'escalera de color'];
 const category = v => Math.floor(v / Math.pow(15, 5));
 
-/* Ranking de las 169 manos iniciales (fórmula de Chen con desempates). */
-function chen(hi, lo, suited) {
-  const base = r => r === 14 ? 10 : r === 13 ? 8 : r === 12 ? 7 : r === 11 ? 6 : r / 2;
-  if (hi === lo) return Math.max(5, base(hi) * 2) + hi / 100;
-  let s = base(hi) + (suited ? 2 : 0);
-  const gap = hi - lo - 1;
-  s -= [0, 1, 2, 4][gap] ?? 5;
-  if (gap <= 1 && hi < 12) s += 1;
-  return s + hi / 100 + lo / 1000;
-}
+/* Las 169 manos iniciales de mejor a peor: equity simulada (60.000 repartos) más
+   una bonificación por jugabilidad (mismo palo, conectadas, parejas). */
+const ORDER = 'AA KK QQ JJ TT 99 AKs 88 AQs AJs 77 KQs ATs AKo KJs A9s AQo A8s 66 KTs QJs AJo A7s ATo KQo K9s QTs A5s A6s JTs KJo 55 A4s A3s K8s A9o Q9s KTo K7s A2s A8o QJo K6s Q8s A7o J9s K5s K9o 44 T9s QTo A6o A5o K4s Q7s A4o JTo J8s K3s Q6s K8o A3o Q5s T8s K2s K7o Q9o A2o J7s 33 Q4s 98s K6o Q8o Q3s J9o K5o J6s T7s Q2s T9o J5s 97s J4s K4o 87s Q7o T6s 22 K3o J8o J3s K2o Q6o Q5o T8o T5s 96s J2s J7o 86s 76s 98o Q4o T4s Q3o T7o T3s 95s T2s J6o Q2o 85s 97o 75s J5o 65s 94s 87o J4o T6o 93s 84s J3o 54s 92s 64s 96o T5o J2o 74s 86o T4o 83s 76o 82s 95o 53s T3o 73s 43s 63s 85o T2o 75o 65o 72s 52s 94o 93o 32s 42s 62s 84o 54o 92o 64o 74o 83o 53o 82o 43o 73o 63o 72o 62o 52o 42o 32o'.split(' ');
 const PCT = (() => {
-  const l = [];
-  for (let h = 14; h >= 2; h--) for (let lo = h; lo >= 2; lo--) {
-    if (h === lo) l.push({ k: RANKS[h - 2] + RANKS[h - 2], s: chen(h, h, false), n: 6 });
-    else for (const su of [true, false]) l.push({ k: RANKS[h - 2] + RANKS[lo - 2] + (su ? 's' : 'o'), s: chen(h, lo, su), n: su ? 4 : 12 });
-  }
-  l.sort((a, b) => b.s - a.s);
   const m = {}; let acc = 0;
-  for (const x of l) { m[x.k] = (acc + x.n / 2) / 1326 * 100; acc += x.n; }
+  for (const k of ORDER) { const n = k.length === 2 ? 6 : k[2] === 's' ? 4 : 12; m[k] = (acc + n / 2) / 1326 * 100; acc += n; }
   return m;
 })();
 function handKey(a, b) {
@@ -264,10 +256,10 @@ function newHand(cfg) {
   const h = {
     players: cfg.players.map(p => ({ name: p.name, style: p.style, stack: p.stack, out: !!p.out || p.stack <= 0,
       folded: !!p.out || p.stack <= 0, allIn: false, bet: 0, total: 0, acted: false, cards: [],
-      pre: { raises: 0, called: false }, aggr: false })),
+      pre: { raises: 0, called: false, back: 0 }, aggr: false, big: false })),
     button: cfg.button, sb: cfg.sb, bb: cfg.bb, ante: cfg.ante || 0, street: 0, board: [],
     deck: cfg.deck || shuffledDeck(), currentBet: 0, lastRaise: cfg.bb, raises: 0, limpers: 0,
-    toAct: -1, done: false, log: [], winners: []
+    toAct: -1, done: false, aggressor: -1, log: [], winners: []
   };
   const live = alive(h);
   const on = (_, j) => !h.players[j].out;
@@ -304,7 +296,7 @@ function advance(h, manual) {
 }
 function openStreet(h, cards, manual) {
   h.street++; h.board.push(...cards); h.streetOver = false;
-  for (const p of h.players) { p.bet = 0; p.acted = false; p.aggr = false; }
+  for (const p of h.players) { p.bet = 0; p.acted = false; p.aggr = false; p.big = false; }
   h.currentBet = 0; h.lastRaise = h.bb; h.raises = 0;
   h.log.push({ street: h.street, cards });
   h.toAct = h.button;
@@ -330,6 +322,8 @@ function act(h, type, to, manual) {
     if (!manual && !l.canRaise) throw new Error('No se puede subir');
     to = manual ? to : Math.max(l.minTo, Math.min(l.maxTo, Math.round(to)));
     const inc = to - h.currentBet;
+    p.big = h.street > 0 && to - h.currentBet > potTotal(h) * 0.5;
+    if (h.street === 0) p.pre.back = behind(h, i);
     amount = put(p, to - p.bet, true);
     if (inc >= h.lastRaise) {
       h.lastRaise = inc;
@@ -337,6 +331,7 @@ function act(h, type, to, manual) {
     }
     h.currentBet = Math.max(h.currentBet, p.bet);
     h.raises++; p.aggr = true;
+    if (h.street === 0) h.aggressor = i;
     if (h.street === 0) p.pre.raises = h.raises;
   } else throw new Error('Acción desconocida');
   p.acted = true;
@@ -434,30 +429,57 @@ function behind(h, seat) {
   do { j = (j + 1) % h.players.length; if (!h.players[j].out && !h.players[j].folded) n++; } while (j !== h.bbSeat);
   return n;
 }
+/* ---------- Estrategia ----------
+   Referencias: rangos de apertura 6-max y 9-max por posición, push/fold tipo Nash,
+   apuesta de continuación según la textura de la mesa y relación pila/bote (SPR). */
+/* % de manos con las que se abre según cuántos hablan detrás (1 = ciega pequeña) */
 function openPct(back, headsUp) {
-  if (headsUp && back === 1) return 70;
-  return [45, 45, 42, 28, 20, 16, 13, 11, 10][Math.min(back, 8)];
+  if (headsUp && back === 1) return 80;
+  return [44, 40, 44, 27, 21, 17, 14, 12, 10][Math.min(back, 8)];
+}
+/* All-in con 10 ciegas y sin subidas previas; se ajusta a la pila y al ante */
+function pushPct(back, eff, ante, headsUp) {
+  const base = headsUp && back === 1 ? 58 : [50, 58, 34, 23, 18, 14, 12, 11, 10][Math.min(back, 8)];
+  return Math.min(85, base * Math.pow(10 / Math.max(eff, 3), 0.7) * (ante ? 1.35 : 1));
 }
 
-/* ---------- Consejo ---------- */
 function oppRange(p) {
-  if (p.pre.raises >= 2) return 6;
-  if (p.pre.raises === 1) return 20;
-  return p.pre.called ? 40 : 100;
+  let r;
+  if (p.pre.raises >= 2) r = 5;
+  else if (p.pre.raises === 1) r = openPct(p.pre.back || 3) * 1.1;
+  else r = p.pre.called ? 40 : 100;
+  return p.big ? r * 0.7 : r;
+}
+/* Mesa "húmeda": permite color o escalera con facilidad */
+function wetness(board) {
+  const s = [0, 0, 0, 0], r = [...new Set(board.map(rankOf))];
+  board.forEach(c => s[suitOf(c)]++);
+  if (r.includes(14)) r.push(1);
+  r.sort((a, b) => a - b);
+  let w = 0;
+  if (Math.max(...s) >= 3) w += 2; else if (Math.max(...s) === 2) w += 1;
+  for (let i = 0; i + 1 < r.length; i++) if (r[i + 1] - r[i] <= 2) { w += 1; break; }
+  if (r.some((x, i) => i + 2 < r.length && r[i + 2] - x <= 4)) w += 1;
+  return w >= 2;
+}
+/* ¿Habla el último después del flop? */
+function inPosition(h, seat) {
+  const n = h.players.length, dist = j => (j - h.button - 1 + n) % n;
+  return h.players.every((q, j) => j === seat || q.folded || dist(j) < dist(seat));
 }
 const pc = x => Math.round(x * 100) + '%';
-/* opts: {payouts, iters, fmt} */
+/* opts: {payouts, iters, fmt, rnd} */
 function advise(h, opts = {}) {
   const i = h.toAct, p = h.players[i], l = legal(h), pot = potTotal(h), bb = h.bb;
   const fmt = opts.fmt || (x => String(x));
   const opps = h.players.filter((q, j) => j !== i && !q.folded);
   const ranges = opps.map(q => ({ range: oppRange(q), aggressive: q.aggr }));
-  const eq = equity(p.cards, h.board, ranges, opts.iters || 1500, opts.rnd);
+  const eq = equity(p.cards, h.board, ranges, opts.iters || 2500, opts.rnd);
   const need = l.toCall ? l.toCall / (pot + l.toCall) : 0;
   const effOpp = Math.max(...opps.map(q => q.stack + q.bet));
   const eff = Math.min(p.stack + p.bet, effOpp) / bb;
   const pos = position(h, i), pctl = percentile(p.cards), back = behind(h, i);
-  const headsUp = alive(h).length === 2;
+  const headsUp = alive(h).length === 2, ip = inPosition(h, i);
   const why = [];
   const out = (action, to) => ({ action, to, equity: eq, need, pot, toCall: l.toCall, pos, eff, pctl, why });
   const raiseTo = x => {
@@ -467,6 +489,7 @@ function advise(h, opts = {}) {
     return out('raise', to);
   };
   const passive = () => out(l.canCheck ? 'check' : 'fold');
+  const stay = () => out(l.canCheck ? 'check' : 'call');
 
   /* Decisión grande: pagar compromete buena parte de la pila */
   const big = l.toCall > 0 && l.toCall >= 0.4 * p.stack;
@@ -490,53 +513,84 @@ function advise(h, opts = {}) {
   }
 
   if (h.street === 0) {
-    why.push(`Posición ${pos}. Tu mano está en el ${Math.max(1, Math.round(pctl))}% mejor de todas. Pila efectiva: ${Math.round(eff)} ciegas.`);
+    const key = handKey(p.cards[0], p.cards[1]);
+    why.push(`Posición ${pos}. Tu ${key} está en el ${Math.max(1, Math.round(pctl))}% mejor. Pila efectiva: ${Math.round(eff)} ciegas.`);
     if (h.raises === 0) {
-      let open = openPct(back, headsUp);
-      if (pos === 'BB' && l.canCheck) open = 18;
+      if (pos === 'BB' && l.canCheck) {
+        if (pctl <= 14) { why.push('Han entrado sin subir: sube por valor.'); return raiseTo(bb * (3.5 + h.limpers)); }
+        why.push('Ves el flop gratis.'); return out('check');
+      }
       if (eff <= 12) {
-        const push = Math.min(75, open * (1 + (12 - eff) / 8));
-        why.push(`Con pila corta se juega all-in o fuera. Desde aquí empuja el ${Math.round(push)}% mejor.`);
+        const push = pushPct(back, eff, h.ante > 0, headsUp);
+        why.push(`Con pila corta: all-in o fuera. Desde aquí se empuja el ${Math.round(push)}% mejor.`);
         return pctl <= push ? raiseTo(l.maxTo) : passive();
       }
-      const range = h.limpers ? open * 0.7 : open;
+      const open = openPct(back, headsUp), range = h.limpers ? open * 0.7 : open;
       if (pctl <= range) {
-        why.push(h.limpers ? 'Hay gente que solo ha igualado: sube para aislarla.' : `Nadie ha subido: desde aquí se abre el ${Math.round(open)}% mejor.`);
-        return raiseTo(bb * (2.3 + h.limpers + (h.limpers ? 0.7 : 0)));
+        why.push(h.limpers ? 'Hay gente que solo ha igualado: sube grande para aislarla.' : `Nadie ha subido: desde aquí se abre el ${Math.round(open)}% mejor. Entra subiendo, nunca solo igualando.`);
+        const size = h.limpers ? 3.5 + h.limpers : pos === 'SB' ? 3 : h.ante ? 2.2 : 2.5;
+        return raiseTo(bb * size);
       }
-      if (l.canCheck) { why.push('Ves el flop gratis.'); return out('check'); }
       why.push(`Demasiado floja para esta posición (se abre hasta el ${Math.round(open)}%).`);
-      return out('fold');
+      return passive();
     }
-    const value = h.raises >= 2 ? 2.2 : (back <= 2 ? 6 : 4);
-    const call = h.raises >= 2 ? 5 : (pos === 'BB' ? 28 : 14);
+    const agg = h.players[h.aggressor] || opps[0];
+    const theirs = agg.pre.raises >= 2 ? 5 : openPct(agg.pre.back || 3);
+    if (h.raises >= 2) {
+      if (pctl <= 2.6) { why.push('Ante una resubida, con la élite vuelves a subir.'); return raiseTo(eff <= 120 ? l.maxTo : h.currentBet * 2.3); }
+      if (pctl <= 6 && need < 0.4) { why.push('Lo bastante fuerte para pagar la resubida.'); return stay(); }
+      why.push('Ante dos subidas esta mano pierde dinero a la larga.'); return passive();
+    }
+    /* Ante una subida: resube por valor, paga lo jugable y usa algún As pequeño del palo como farol */
+    const value = Math.max(2.6, Math.min(9, theirs * 0.2));
+    const wide = pos === 'BB' ? Math.min(45, theirs * 1.2) : pos === 'SB' ? theirs * 0.35 : ip || back <= 3 ? theirs * 0.55 : theirs * 0.4;
     if (pctl <= value) {
-      why.push('Mano premium frente a una subida: vuelve a subir por valor.');
-      return raiseTo(eff <= 25 ? l.maxTo : h.currentBet * 3);
+      why.push('Mano muy superior a las que suben desde ahí: resube por valor.');
+      return raiseTo(eff <= 25 ? l.maxTo : h.currentBet * (ip ? 3 : 4));
     }
-    if (pctl <= call && eq >= need * 0.9) {
-      why.push(`Sirve para pagar: ganas un ${pc(eq)} y necesitas un ${pc(need)}.`);
-      return out(l.canCheck ? 'check' : 'call');
+    if (eff <= 15) { why.push('Con pila corta, contra una subida es all-in o fuera.'); return pctl <= value * 2 ? raiseTo(l.maxTo) : passive(); }
+    if (/^A[2-5]s$/.test(key) && theirs >= 27 && back <= 2 && opps.length <= 3) {
+      why.push('Resube como farol: tu As frena sus mejores manos y puedes ligar color o escalera.');
+      return raiseTo(h.currentBet * (ip ? 3 : 4));
     }
-    why.push('Ante una subida esta mano pierde dinero a la larga.');
+    if (pctl <= wide && need <= 0.42) {
+      why.push(`Paga: es jugable contra su rango y el precio (${pc(need)}) es razonable.`);
+      return stay();
+    }
+    why.push('Ante esta subida no hay margen: fuera.');
     return passive();
   }
 
+  const made = category(evaluate(p.cards.concat(h.board)));
   const dr = draws(p.cards, h.board), strongDraw = dr.flush || dr.straight >= 2;
-  const n = opps.length;
-  why.push(`Ligas ${CATS[category(evaluate(p.cards.concat(h.board)))]}. Ganas un ${pc(eq)} contra ${n} rival${n > 1 ? 'es' : ''}.`);
+  const n = opps.length, river = h.street === 3, wet = wetness(h.board);
+  const spr = Math.min(p.stack, effOpp) / Math.max(1, pot);
+  const mine = h.aggressor === i;
+  why.push(`Ligas ${CATS[made]}. Ganas un ${pc(eq)} contra ${n} rival${n > 1 ? 'es' : ''}. Mesa ${wet ? 'con proyectos' : 'seca'}.`);
   if (strongDraw) why.push(dr.flush ? 'Tienes proyecto de color.' : 'Tienes proyecto de escalera abierta o doble.');
   if (!l.toCall) {
-    const thr = [0.6, 0.48, 0.4][n - 1] || 0.34;
-    if (eq >= thr) { why.push('Vas por delante: apuesta unos 2/3 del bote para que paguen manos peores.'); return raiseTo(p.bet + pot * 0.66); }
-    if (strongDraw && n <= 2 && h.street < 3) { why.push('Semifarol: puedes ganar ahora o completar después. Apuesta medio bote.'); return raiseTo(p.bet + pot * 0.5); }
-    why.push('No hay valor suficiente para apostar: pasa y controla el bote.');
+    const thr = ([0.55, 0.45, 0.38][n - 1] || 0.32) + (river ? 0.07 : 0) + (ip ? 0 : 0.03);
+    if (eq >= thr) {
+      if (spr <= 1.5 && eq >= 0.65) { why.push('El bote ya es grande respecto a tu pila: mete el resto.'); return raiseTo(l.maxTo); }
+      const size = wet || eq >= 0.8 ? 0.7 : 0.5;
+      why.push(`Vas por delante: apuesta ${size > 0.6 ? 'unos 2/3' : 'medio'} bote para que paguen manos peores.`);
+      return raiseTo(p.bet + pot * size);
+    }
+    if (strongDraw && n <= 2 && !river) { why.push('Semifarol: puedes ganar ahora o completar después.'); return raiseTo(p.bet + pot * 0.5); }
+    if (h.street === 1 && mine && n === 1 && !wet && eq >= 0.3) { why.push('Subiste tú y la mesa es seca: apuesta de continuación pequeña (un tercio).'); return raiseTo(p.bet + pot * 0.33); }
+    why.push('No hay motivo para apostar: pasa y controla el bote.');
     return out('check');
   }
   why.push(`Para pagar ${fmt(l.toCall)} necesitas el ${pc(need)}.`);
-  if (eq >= (n > 1 ? 0.65 : 0.78) && l.canRaise) { why.push('Mano muy fuerte: sube por valor.'); return raiseTo(h.currentBet * 3); }
-  if (eq >= need + 0.04) { why.push('Los números dan para pagar.'); return out('call'); }
-  if (strongDraw && h.street < 3 && eq >= need - 0.05 && eff > 30) { why.push('Pagas por el proyecto: si ligas puedes cobrar bastante más.'); return out('call'); }
+  const raised = h.raises >= 2;
+  if (l.canRaise && eq >= (n > 1 ? 0.7 : 0.82) + (raised ? 0.05 : 0) && made >= 2) {
+    why.push('Mano muy fuerte: sube por valor.');
+    return raiseTo(spr <= 3 ? l.maxTo : h.currentBet * 3);
+  }
+  /* Margen extra: sin posición o en el river cuesta más cobrar lo que dice la equity */
+  const margin = (river ? 0.06 : 0.03) + (ip ? 0 : 0.03) + (raised ? 0.08 : 0);
+  if (eq >= need + margin) { why.push('Los números dan para pagar.'); return out('call'); }
+  if (strongDraw && !river && !raised && eq >= need - 0.06 && eff > 30) { why.push('Pagas por el proyecto: si ligas puedes cobrar bastante más.'); return out('call'); }
   why.push('No ganas lo suficiente para lo que cuesta: tira.');
   return out('fold');
 }
@@ -574,7 +628,7 @@ function botAction(h, rnd = Math.random) {
 }
 
 const API = { RANKS, SUITS, card, rankOf, suitOf, evaluate, category, CATS, PCT, handKey, percentile, draws,
-  equity, icm, parseLevels, levelAt, levelIndex, doubling, formatLevels, newHand, openStreet, legal, act, potTotal, sidePots, position, openPct, advise, STYLES, botAction };
+  equity, icm, wetness, pushPct, parseLevels, levelAt, levelIndex, doubling, formatLevels, newHand, openStreet, legal, act, potTotal, sidePots, position, openPct, advise, STYLES, botAction };
 if (typeof module !== 'undefined') module.exports = API; else root.Engine = API;
 })(this);
 </script>
@@ -788,6 +842,29 @@ function start() {
   show('play');
   deal();
 }
+const HIST_KEY = 'mesaHistorial';
+let history_ = load(HIST_KEY) || [];
+/* Guarda la mano terminada con el mismo formato que un historial de Winamax */
+function saveHand() {
+  if (hand.saved) return;
+  hand.saved = true;
+  const events = [];
+  let dealt = 0;
+  for (const x of hand.log) {
+    if (x.cards) { events.push({ cards: x.cards }); dealt += x.cards.length; }
+    else events.push({ seat: x.seat, type: x.type, amount: x.amount, to: x.to });
+  }
+  /* Si hubo all-in, las cartas que faltaban también se guardan */
+  while (dealt < hand.board.length) { const k = dealt ? 1 : 3; events.push({ cards: hand.board.slice(dealt, dealt + k) }); dealt += k; }
+  const won = {};
+  hand.winners.forEach(w => won[w.seat] = (won[w.seat] || 0) + w.amount);
+  history_.push({ ...hand.meta, events, won, heroCards: hand.players[0].cards,
+    players: hand.meta.players.map((p, i) => ({ ...p, shown: hand.showdown && !hand.players[i].folded ? hand.players[i].cards : null })),
+    advice: hand.advice });
+  history_ = history_.slice(-300);
+  store(HIST_KEY, history_);
+  renderSource();
+}
 function deal(keep = '') {
   clearTimeout(timer);
   if (game.n) {
@@ -801,14 +878,27 @@ function deal(keep = '') {
   }
   if (game.money) for (const p of game.players) if (p.stack < game.bb) p.stack = game.buyin;
   game.n++;
+  const before = game.players.map(p => ({ name: p.name, stack: p.stack }));
   hand = E.newHand({ players: game.players, button: game.button, sb: game.sb, bb: game.bb, ante: game.ante });
-  feedback = keep; advice = null;
+  const posts = [];
+  before.forEach((p, i) => {
+    if (p.stack <= 0) return;
+    const ante = Math.min(game.ante, p.stack);
+    if (ante) posts.push({ seat: i, type: 'ante', amount: ante });
+    const small = i === hand.sbSeat, big = i === hand.bbSeat;
+    if (small || big) posts.push({ seat: i, type: 'blind', small, big, amount: Math.min(big ? game.bb : game.sb, p.stack - ante) });
+  });
+  hand.meta = { button: game.button, sb: game.sb, bb: game.bb, ante: game.ante, money: game.money, hero: 0, posts,
+    players: before, mode: $('mode').selectedOptions[0].text };
+  hand.advice = [];
+  feedback = keep && 'Mano anterior: ' + keep.replace(/^Mano anterior: /, ''); advice = null;
   step();
 }
 function step() {
   clearTimeout(timer);
   if (hand.done) {
     hand.players.forEach((p, i) => game.players[i].stack = p.stack);
+    saveHand();
     // Se ve el resultado unos segundos y se reparte sola
     if (!gameOver()) timer = setTimeout(() => deal(feedback), 3000);
   } else if (hand.toAct === 0) {
@@ -820,8 +910,10 @@ function step() {
 }
 function heroAct(type, to) {
   if (!advice) return;
+  const { action, to: aTo, toCall, equity, need, pos, why } = advice;
+  hand.advice.push({ action, to: aTo, toCall, equity, need, pos, why });
   if ($('student').checked) {
-    const good = type === advice.action || (type === 'check' && advice.action === 'fold');
+    const good = matches(type, advice.action);
     score.total++; if (good) score.ok++; store('mesaScore', score);
     feedback = (good ? '✔ Bien. ' : '✘ Yo habría hecho otra cosa. ') + 'Jugada recomendada: ' + label(advice, fmtFor(game.money)) + '. ' + advice.why.join(' ');
   }
@@ -835,15 +927,31 @@ const gameOver = () => !game.money && (hand.players[0].stack <= 0 || hand.player
 function nextAfterFold() {
   while (!hand.done) { const [a, to] = E.botAction(hand); E.act(hand, a, to); }
   hand.players.forEach((p, i) => game.players[i].stack = p.stack);
+  saveHand();
   if (gameOver()) return render();
   deal(feedback);
 }
+const matches = (did, should) => did === should || (did === 'check' && should === 'fold');
 const label = (a, fmt) => ACT[a.action] + (a.action === 'raise' ? ' a ' + fmt(a.to) : a.action === 'call' ? ' ' + fmt(a.toCall) : '');
 
 function cardEl(c) {
   if (c == null) return el('span', 'card back');
   const s = E.suitOf(c);
   return el('span', 'card ' + SYM.map((_, i) => 'shdc'[i])[s], E.RANKS[E.rankOf(c) - 2].replace('T', '10') + SYM[s]);
+}
+/* Última acción de cada jugador en la calle actual (los que tiraron o van all-in se mantienen) */
+function lastActions(h) {
+  const out = {};
+  h.log.forEach(x => {
+    if (x.cards) { for (const k in out) if (out[k].type !== 'fold' && !out[k].allIn) delete out[k]; }
+    else out[x.seat] = x;
+  });
+  return out;
+}
+function actionTag(x, fmt, wasBet) {
+  const text = x.allIn ? 'All-in ' + fmt(x.to) : x.type === 'fold' ? 'Tira' : x.type === 'check' ? 'Pasa'
+    : x.type === 'call' ? 'Iguala ' + fmt(x.amount) : (wasBet ? 'Apuesta ' : 'Sube a ') + fmt(x.to);
+  return el('div', 'tag ' + (x.allIn ? 'allin' : x.type), text);
 }
 function drawTable(box, h, hero, fmt, reveal) {
   box.textContent = '';
@@ -853,7 +961,11 @@ function drawTable(box, h, hero, fmt, reveal) {
   mid.append(el('div', 'muted', STREETS[h.street]), board, el('div', 'bet', 'Bote ' + fmt(E.potTotal(h))));
   if (h.done && h.winners.length) mid.append(el('div', '', h.winners.map(w => h.players[w.seat].name + ' gana ' + fmt(w.amount) + (w.hand ? ' (' + w.hand + ')' : '')).join(' · ')));
   box.append(mid);
-  const n = h.players.length;
+  const n = h.players.length, last = lastActions(h);
+  /* Primera apuesta de cada calle tras el flop: es «apuesta», no «subida» */
+  const opening = new Set();
+  let opened = -1;
+  h.log.forEach(x => { if (!x.cards && x.type === 'raise' && x.street > 0 && opened !== x.street) { opened = x.street; opening.add(x); } });
   h.players.forEach((p, i) => {
     const k = (i - hero + n) % n;
     // En mesas llenas se deja más hueco junto a tu asiento
@@ -868,7 +980,9 @@ function drawTable(box, h, hero, fmt, reveal) {
       const vis = k === 0 || (reveal && reveal(i));
       for (let c = 0; c < 2; c++) cards.append(cardEl(vis ? (p.cards[c] ?? (p.shown || [])[c]) : null));
     }
-    s.append(name, cards, el('div', '', p.out ? 'eliminado' : fmt(p.stack) + (p.allIn ? ' · ALL-IN' : '')), el('div', 'bet', p.bet ? fmt(p.bet) : ''));
+    s.append(name, cards, el('div', '', p.out ? 'eliminado' : fmt(p.stack)));
+    if (last[i]) s.append(actionTag(last[i], fmt, opening.has(last[i])));
+    else if (p.bet) s.append(el('div', 'tag blind', (i === h.bbSeat ? 'CG ' : i === h.sbSeat ? 'CP ' : '') + fmt(p.bet)));
     box.append(s);
   });
 }
@@ -926,10 +1040,12 @@ function render() {
 let hands = [], cur = 0, frames = [], frame = 0;
 function framesOf(x) {
   const fmt = fmtFor(x.money), out = [];
-  const snap = h => ({ ...h, board: h.board.slice(), winners: h.winners.slice(), players: h.players.map((p, i) => ({ ...p, shown: x.players[i].shown })) });
+  let decision = 0;
+  const snap = h => ({ ...h, board: h.board.slice(), log: h.log.slice(), winners: h.winners.slice(), players: h.players.map((p, i) => ({ ...p, shown: x.players[i].shown })) });
   const end = H.replay(x, (h, ev) => {
     const f = { state: snap(h), ev };
-    if (ev.seat === x.hero) f.advice = E.advise(h, { iters: 1200, fmt });
+    /* En tus manos de entrenamiento se muestra el consejo que viste en su momento */
+    if (ev.seat === x.hero) f.advice = (x.advice && x.advice[decision++]) || E.advise(h, { iters: 1500, fmt });
     f.text = ev.cards ? 'Se abren cartas.' : `${x.players[ev.seat].name}: ${({ fold: 'tira', check: 'pasa', call: 'iguala ' + fmt(ev.amount || 0), raise: 'sube a ' + fmt(ev.to || 0) })[ev.type]}`;
     out.push(f);
   });
@@ -949,7 +1065,7 @@ function renderFrame() {
   $('prevStep').disabled = !frame; $('nextStep').disabled = frame === frames.length - 1;
   const box = $('radvice');
   if (f.advice) {
-    const same = f.ev.type === f.advice.action;
+    const same = matches(f.ev.type, f.advice.action);
     adviceBox(box, f.advice, fmt, el('div', same ? 'ok' : 'ko', (same ? '✔ ' : '✘ ') + 'Lo que hiciste → ' + f.text));
   } else box.textContent = f.text;
 }
@@ -990,18 +1106,40 @@ function heroStats(list) {
     if (v - p > 10) box.append(el('div', 'ko', 'Igualas demasiado: cuando entres primero, sube.'));
   }
 }
-$('files').onchange = async () => {
-  const texts = await Promise.all([...$('files').files].map(f => f.text()));
-  const res = H.parseHistory(texts.join('\n\n'));
-  hands = []; const bad = res.skipped.slice();
-  for (const x of res.hands) { try { H.replay(x); hands.push(x); } catch (e) { bad.push(e.message); } }
+function openList(list, bad = []) {
+  hands = list;
   $('replayNav').classList.toggle('hidden', !hands.length);
-  if (!hands.length) { $('stats').classList.remove('hidden'); $('stats').textContent = 'No he podido leer ninguna mano terminada en esos archivos.' + (bad.length ? ' Motivo: ' + bad[0] : ''); return; }
+  if (!hands.length) { $('stats').classList.remove('hidden'); $('stats').textContent = 'No hay manos que mostrar.' + (bad.length ? ' Motivo: ' + bad[0] : ''); return; }
   heroStats(hands);
   if (bad.length) $('stats').append(el('div', 'muted', `${bad.length} manos no se han podido leer.`));
   const sel = $('handSel'); sel.textContent = '';
-  hands.forEach((x, i) => { const net = H.heroNet(x); sel.append(new Option(`${i + 1}. ${x.heroCards.map(c => E.RANKS[E.rankOf(c) - 2] + SYM[E.suitOf(c)]).join('')}  ${net >= 0 ? '+' : '−'}${fmtFor(x.money)(Math.abs(net))}`, i)); });
+  hands.forEach((x, i) => { const net = H.heroNet(x); sel.append(new Option(`${i + 1}. ${x.heroCards.map(c => E.RANKS[E.rankOf(c) - 2] + SYM[E.suitOf(c)]).join('')}  ${net >= 0 ? '+' : '−'}${fmtFor(x.money)(Math.abs(net))}${x.mode ? ' · ' + x.mode : ''}`, i)); });
   openHand(0);
+}
+/* Manos jugadas en la mesa, la más reciente primero */
+const failed = x => {
+  let k = 0;
+  return x.events.some(ev => ev.seat === x.hero && x.advice[k] && !matches(ev.type, x.advice[k++].action));
+};
+function renderSource() {
+  $('mine').textContent = `Mis manos de entrenamiento (${history_.length})`;
+}
+function openMine() {
+  const list = history_.slice().reverse();
+  openList($('onlyBad').checked ? list.filter(failed) : list);
+}
+$('mine').onclick = openMine;
+$('onlyBad').onchange = openMine;
+$('wipe').onclick = () => {
+  if (!confirm('¿Borrar todas tus manos de entrenamiento?')) return;
+  history_ = []; store(HIST_KEY, history_); renderSource(); openList([]);
+};
+$('files').onchange = async () => {
+  const texts = await Promise.all([...$('files').files].map(f => f.text()));
+  const res = H.parseHistory(texts.join('\n\n'));
+  const ok = [], bad = res.skipped.slice();
+  for (const x of res.hands) { try { H.replay(x); ok.push(x); } catch (e) { bad.push(e.message); } }
+  openList(ok, bad);
 };
 $('handSel').onchange = () => openHand(+$('handSel').value);
 $('prevHand').onclick = () => openHand(cur - 1);
@@ -1012,9 +1150,8 @@ $('nextStep').onclick = () => { frame = Math.min(frames.length - 1, frame + 1); 
 /* ---------- Tablas ---------- */
 function renderRanges() {
   const back = +$('back').value, bb = +$('rbb').value || 50;
-  let pct = E.openPct(back, false);
   const short = bb <= 12;
-  if (short) pct = Math.min(75, pct * (1 + (12 - bb) / 8));
+  const pct = short ? E.pushPct(back, bb, false, false) : E.openPct(back, false);
   $('rtitle').textContent = `${short ? 'All-in' : 'Sube'} con el ${Math.round(pct)}% mejor; el resto, fuera`;
   const g = $('grid'); g.textContent = '';
   for (let r = 14; r >= 2; r--) for (let c = 14; c >= 2; c--) {
@@ -1033,7 +1170,7 @@ function show(tab) {
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => show(b.dataset.tab));
 $('start').onclick = start;
 $('student').onchange = () => { feedback = ''; if (hand) render(); };
-renderSetup(); renderSaved(); renderRanges();
+renderSetup(); renderSaved(); renderSource(); renderRanges();
 })();
 </script>
 </body></html>

@@ -38,25 +38,12 @@ function evaluate(cards) {
 const CATS = ['carta alta', 'pareja', 'dobles parejas', 'trío', 'escalera', 'color', 'full', 'póker', 'escalera de color'];
 const category = v => Math.floor(v / Math.pow(15, 5));
 
-/* Ranking de las 169 manos iniciales (fórmula de Chen con desempates). */
-function chen(hi, lo, suited) {
-  const base = r => r === 14 ? 10 : r === 13 ? 8 : r === 12 ? 7 : r === 11 ? 6 : r / 2;
-  if (hi === lo) return Math.max(5, base(hi) * 2) + hi / 100;
-  let s = base(hi) + (suited ? 2 : 0);
-  const gap = hi - lo - 1;
-  s -= [0, 1, 2, 4][gap] ?? 5;
-  if (gap <= 1 && hi < 12) s += 1;
-  return s + hi / 100 + lo / 1000;
-}
+/* Las 169 manos iniciales de mejor a peor: equity simulada (60.000 repartos) más
+   una bonificación por jugabilidad (mismo palo, conectadas, parejas). */
+const ORDER = 'AA KK QQ JJ TT 99 AKs 88 AQs AJs 77 KQs ATs AKo KJs A9s AQo A8s 66 KTs QJs AJo A7s ATo KQo K9s QTs A5s A6s JTs KJo 55 A4s A3s K8s A9o Q9s KTo K7s A2s A8o QJo K6s Q8s A7o J9s K5s K9o 44 T9s QTo A6o A5o K4s Q7s A4o JTo J8s K3s Q6s K8o A3o Q5s T8s K2s K7o Q9o A2o J7s 33 Q4s 98s K6o Q8o Q3s J9o K5o J6s T7s Q2s T9o J5s 97s J4s K4o 87s Q7o T6s 22 K3o J8o J3s K2o Q6o Q5o T8o T5s 96s J2s J7o 86s 76s 98o Q4o T4s Q3o T7o T3s 95s T2s J6o Q2o 85s 97o 75s J5o 65s 94s 87o J4o T6o 93s 84s J3o 54s 92s 64s 96o T5o J2o 74s 86o T4o 83s 76o 82s 95o 53s T3o 73s 43s 63s 85o T2o 75o 65o 72s 52s 94o 93o 32s 42s 62s 84o 54o 92o 64o 74o 83o 53o 82o 43o 73o 63o 72o 62o 52o 42o 32o'.split(' ');
 const PCT = (() => {
-  const l = [];
-  for (let h = 14; h >= 2; h--) for (let lo = h; lo >= 2; lo--) {
-    if (h === lo) l.push({ k: RANKS[h - 2] + RANKS[h - 2], s: chen(h, h, false), n: 6 });
-    else for (const su of [true, false]) l.push({ k: RANKS[h - 2] + RANKS[lo - 2] + (su ? 's' : 'o'), s: chen(h, lo, su), n: su ? 4 : 12 });
-  }
-  l.sort((a, b) => b.s - a.s);
   const m = {}; let acc = 0;
-  for (const x of l) { m[x.k] = (acc + x.n / 2) / 1326 * 100; acc += x.n; }
+  for (const k of ORDER) { const n = k.length === 2 ? 6 : k[2] === 's' ? 4 : 12; m[k] = (acc + n / 2) / 1326 * 100; acc += n; }
   return m;
 })();
 function handKey(a, b) {
@@ -159,10 +146,10 @@ function newHand(cfg) {
   const h = {
     players: cfg.players.map(p => ({ name: p.name, style: p.style, stack: p.stack, out: !!p.out || p.stack <= 0,
       folded: !!p.out || p.stack <= 0, allIn: false, bet: 0, total: 0, acted: false, cards: [],
-      pre: { raises: 0, called: false }, aggr: false })),
+      pre: { raises: 0, called: false, back: 0 }, aggr: false, big: false })),
     button: cfg.button, sb: cfg.sb, bb: cfg.bb, ante: cfg.ante || 0, street: 0, board: [],
     deck: cfg.deck || shuffledDeck(), currentBet: 0, lastRaise: cfg.bb, raises: 0, limpers: 0,
-    toAct: -1, done: false, log: [], winners: []
+    toAct: -1, done: false, aggressor: -1, log: [], winners: []
   };
   const live = alive(h);
   const on = (_, j) => !h.players[j].out;
@@ -199,7 +186,7 @@ function advance(h, manual) {
 }
 function openStreet(h, cards, manual) {
   h.street++; h.board.push(...cards); h.streetOver = false;
-  for (const p of h.players) { p.bet = 0; p.acted = false; p.aggr = false; }
+  for (const p of h.players) { p.bet = 0; p.acted = false; p.aggr = false; p.big = false; }
   h.currentBet = 0; h.lastRaise = h.bb; h.raises = 0;
   h.log.push({ street: h.street, cards });
   h.toAct = h.button;
@@ -225,6 +212,8 @@ function act(h, type, to, manual) {
     if (!manual && !l.canRaise) throw new Error('No se puede subir');
     to = manual ? to : Math.max(l.minTo, Math.min(l.maxTo, Math.round(to)));
     const inc = to - h.currentBet;
+    p.big = h.street > 0 && to - h.currentBet > potTotal(h) * 0.5;
+    if (h.street === 0) p.pre.back = behind(h, i);
     amount = put(p, to - p.bet, true);
     if (inc >= h.lastRaise) {
       h.lastRaise = inc;
@@ -232,6 +221,7 @@ function act(h, type, to, manual) {
     }
     h.currentBet = Math.max(h.currentBet, p.bet);
     h.raises++; p.aggr = true;
+    if (h.street === 0) h.aggressor = i;
     if (h.street === 0) p.pre.raises = h.raises;
   } else throw new Error('Acción desconocida');
   p.acted = true;
@@ -329,30 +319,57 @@ function behind(h, seat) {
   do { j = (j + 1) % h.players.length; if (!h.players[j].out && !h.players[j].folded) n++; } while (j !== h.bbSeat);
   return n;
 }
+/* ---------- Estrategia ----------
+   Referencias: rangos de apertura 6-max y 9-max por posición, push/fold tipo Nash,
+   apuesta de continuación según la textura de la mesa y relación pila/bote (SPR). */
+/* % de manos con las que se abre según cuántos hablan detrás (1 = ciega pequeña) */
 function openPct(back, headsUp) {
-  if (headsUp && back === 1) return 70;
-  return [45, 45, 42, 28, 20, 16, 13, 11, 10][Math.min(back, 8)];
+  if (headsUp && back === 1) return 80;
+  return [44, 40, 44, 27, 21, 17, 14, 12, 10][Math.min(back, 8)];
+}
+/* All-in con 10 ciegas y sin subidas previas; se ajusta a la pila y al ante */
+function pushPct(back, eff, ante, headsUp) {
+  const base = headsUp && back === 1 ? 58 : [50, 58, 34, 23, 18, 14, 12, 11, 10][Math.min(back, 8)];
+  return Math.min(85, base * Math.pow(10 / Math.max(eff, 3), 0.7) * (ante ? 1.35 : 1));
 }
 
-/* ---------- Consejo ---------- */
 function oppRange(p) {
-  if (p.pre.raises >= 2) return 6;
-  if (p.pre.raises === 1) return 20;
-  return p.pre.called ? 40 : 100;
+  let r;
+  if (p.pre.raises >= 2) r = 5;
+  else if (p.pre.raises === 1) r = openPct(p.pre.back || 3) * 1.1;
+  else r = p.pre.called ? 40 : 100;
+  return p.big ? r * 0.7 : r;
+}
+/* Mesa "húmeda": permite color o escalera con facilidad */
+function wetness(board) {
+  const s = [0, 0, 0, 0], r = [...new Set(board.map(rankOf))];
+  board.forEach(c => s[suitOf(c)]++);
+  if (r.includes(14)) r.push(1);
+  r.sort((a, b) => a - b);
+  let w = 0;
+  if (Math.max(...s) >= 3) w += 2; else if (Math.max(...s) === 2) w += 1;
+  for (let i = 0; i + 1 < r.length; i++) if (r[i + 1] - r[i] <= 2) { w += 1; break; }
+  if (r.some((x, i) => i + 2 < r.length && r[i + 2] - x <= 4)) w += 1;
+  return w >= 2;
+}
+/* ¿Habla el último después del flop? */
+function inPosition(h, seat) {
+  const n = h.players.length, dist = j => (j - h.button - 1 + n) % n;
+  return h.players.every((q, j) => j === seat || q.folded || dist(j) < dist(seat));
 }
 const pc = x => Math.round(x * 100) + '%';
-/* opts: {payouts, iters, fmt} */
+/* opts: {payouts, iters, fmt, rnd} */
 function advise(h, opts = {}) {
   const i = h.toAct, p = h.players[i], l = legal(h), pot = potTotal(h), bb = h.bb;
   const fmt = opts.fmt || (x => String(x));
   const opps = h.players.filter((q, j) => j !== i && !q.folded);
   const ranges = opps.map(q => ({ range: oppRange(q), aggressive: q.aggr }));
-  const eq = equity(p.cards, h.board, ranges, opts.iters || 1500, opts.rnd);
+  const eq = equity(p.cards, h.board, ranges, opts.iters || 2500, opts.rnd);
   const need = l.toCall ? l.toCall / (pot + l.toCall) : 0;
   const effOpp = Math.max(...opps.map(q => q.stack + q.bet));
   const eff = Math.min(p.stack + p.bet, effOpp) / bb;
   const pos = position(h, i), pctl = percentile(p.cards), back = behind(h, i);
-  const headsUp = alive(h).length === 2;
+  const headsUp = alive(h).length === 2, ip = inPosition(h, i);
   const why = [];
   const out = (action, to) => ({ action, to, equity: eq, need, pot, toCall: l.toCall, pos, eff, pctl, why });
   const raiseTo = x => {
@@ -362,6 +379,7 @@ function advise(h, opts = {}) {
     return out('raise', to);
   };
   const passive = () => out(l.canCheck ? 'check' : 'fold');
+  const stay = () => out(l.canCheck ? 'check' : 'call');
 
   /* Decisión grande: pagar compromete buena parte de la pila */
   const big = l.toCall > 0 && l.toCall >= 0.4 * p.stack;
@@ -385,53 +403,84 @@ function advise(h, opts = {}) {
   }
 
   if (h.street === 0) {
-    why.push(`Posición ${pos}. Tu mano está en el ${Math.max(1, Math.round(pctl))}% mejor de todas. Pila efectiva: ${Math.round(eff)} ciegas.`);
+    const key = handKey(p.cards[0], p.cards[1]);
+    why.push(`Posición ${pos}. Tu ${key} está en el ${Math.max(1, Math.round(pctl))}% mejor. Pila efectiva: ${Math.round(eff)} ciegas.`);
     if (h.raises === 0) {
-      let open = openPct(back, headsUp);
-      if (pos === 'BB' && l.canCheck) open = 18;
+      if (pos === 'BB' && l.canCheck) {
+        if (pctl <= 14) { why.push('Han entrado sin subir: sube por valor.'); return raiseTo(bb * (3.5 + h.limpers)); }
+        why.push('Ves el flop gratis.'); return out('check');
+      }
       if (eff <= 12) {
-        const push = Math.min(75, open * (1 + (12 - eff) / 8));
-        why.push(`Con pila corta se juega all-in o fuera. Desde aquí empuja el ${Math.round(push)}% mejor.`);
+        const push = pushPct(back, eff, h.ante > 0, headsUp);
+        why.push(`Con pila corta: all-in o fuera. Desde aquí se empuja el ${Math.round(push)}% mejor.`);
         return pctl <= push ? raiseTo(l.maxTo) : passive();
       }
-      const range = h.limpers ? open * 0.7 : open;
+      const open = openPct(back, headsUp), range = h.limpers ? open * 0.7 : open;
       if (pctl <= range) {
-        why.push(h.limpers ? 'Hay gente que solo ha igualado: sube para aislarla.' : `Nadie ha subido: desde aquí se abre el ${Math.round(open)}% mejor.`);
-        return raiseTo(bb * (2.3 + h.limpers + (h.limpers ? 0.7 : 0)));
+        why.push(h.limpers ? 'Hay gente que solo ha igualado: sube grande para aislarla.' : `Nadie ha subido: desde aquí se abre el ${Math.round(open)}% mejor. Entra subiendo, nunca solo igualando.`);
+        const size = h.limpers ? 3.5 + h.limpers : pos === 'SB' ? 3 : h.ante ? 2.2 : 2.5;
+        return raiseTo(bb * size);
       }
-      if (l.canCheck) { why.push('Ves el flop gratis.'); return out('check'); }
       why.push(`Demasiado floja para esta posición (se abre hasta el ${Math.round(open)}%).`);
-      return out('fold');
+      return passive();
     }
-    const value = h.raises >= 2 ? 2.2 : (back <= 2 ? 6 : 4);
-    const call = h.raises >= 2 ? 5 : (pos === 'BB' ? 28 : 14);
+    const agg = h.players[h.aggressor] || opps[0];
+    const theirs = agg.pre.raises >= 2 ? 5 : openPct(agg.pre.back || 3);
+    if (h.raises >= 2) {
+      if (pctl <= 2.6) { why.push('Ante una resubida, con la élite vuelves a subir.'); return raiseTo(eff <= 120 ? l.maxTo : h.currentBet * 2.3); }
+      if (pctl <= 6 && need < 0.4) { why.push('Lo bastante fuerte para pagar la resubida.'); return stay(); }
+      why.push('Ante dos subidas esta mano pierde dinero a la larga.'); return passive();
+    }
+    /* Ante una subida: resube por valor, paga lo jugable y usa algún As pequeño del palo como farol */
+    const value = Math.max(2.6, Math.min(9, theirs * 0.2));
+    const wide = pos === 'BB' ? Math.min(45, theirs * 1.2) : pos === 'SB' ? theirs * 0.35 : ip || back <= 3 ? theirs * 0.55 : theirs * 0.4;
     if (pctl <= value) {
-      why.push('Mano premium frente a una subida: vuelve a subir por valor.');
-      return raiseTo(eff <= 25 ? l.maxTo : h.currentBet * 3);
+      why.push('Mano muy superior a las que suben desde ahí: resube por valor.');
+      return raiseTo(eff <= 25 ? l.maxTo : h.currentBet * (ip ? 3 : 4));
     }
-    if (pctl <= call && eq >= need * 0.9) {
-      why.push(`Sirve para pagar: ganas un ${pc(eq)} y necesitas un ${pc(need)}.`);
-      return out(l.canCheck ? 'check' : 'call');
+    if (eff <= 15) { why.push('Con pila corta, contra una subida es all-in o fuera.'); return pctl <= value * 2 ? raiseTo(l.maxTo) : passive(); }
+    if (/^A[2-5]s$/.test(key) && theirs >= 27 && back <= 2 && opps.length <= 3) {
+      why.push('Resube como farol: tu As frena sus mejores manos y puedes ligar color o escalera.');
+      return raiseTo(h.currentBet * (ip ? 3 : 4));
     }
-    why.push('Ante una subida esta mano pierde dinero a la larga.');
+    if (pctl <= wide && need <= 0.42) {
+      why.push(`Paga: es jugable contra su rango y el precio (${pc(need)}) es razonable.`);
+      return stay();
+    }
+    why.push('Ante esta subida no hay margen: fuera.');
     return passive();
   }
 
+  const made = category(evaluate(p.cards.concat(h.board)));
   const dr = draws(p.cards, h.board), strongDraw = dr.flush || dr.straight >= 2;
-  const n = opps.length;
-  why.push(`Ligas ${CATS[category(evaluate(p.cards.concat(h.board)))]}. Ganas un ${pc(eq)} contra ${n} rival${n > 1 ? 'es' : ''}.`);
+  const n = opps.length, river = h.street === 3, wet = wetness(h.board);
+  const spr = Math.min(p.stack, effOpp) / Math.max(1, pot);
+  const mine = h.aggressor === i;
+  why.push(`Ligas ${CATS[made]}. Ganas un ${pc(eq)} contra ${n} rival${n > 1 ? 'es' : ''}. Mesa ${wet ? 'con proyectos' : 'seca'}.`);
   if (strongDraw) why.push(dr.flush ? 'Tienes proyecto de color.' : 'Tienes proyecto de escalera abierta o doble.');
   if (!l.toCall) {
-    const thr = [0.6, 0.48, 0.4][n - 1] || 0.34;
-    if (eq >= thr) { why.push('Vas por delante: apuesta unos 2/3 del bote para que paguen manos peores.'); return raiseTo(p.bet + pot * 0.66); }
-    if (strongDraw && n <= 2 && h.street < 3) { why.push('Semifarol: puedes ganar ahora o completar después. Apuesta medio bote.'); return raiseTo(p.bet + pot * 0.5); }
-    why.push('No hay valor suficiente para apostar: pasa y controla el bote.');
+    const thr = ([0.55, 0.45, 0.38][n - 1] || 0.32) + (river ? 0.07 : 0) + (ip ? 0 : 0.03);
+    if (eq >= thr) {
+      if (spr <= 1.5 && eq >= 0.65) { why.push('El bote ya es grande respecto a tu pila: mete el resto.'); return raiseTo(l.maxTo); }
+      const size = wet || eq >= 0.8 ? 0.7 : 0.5;
+      why.push(`Vas por delante: apuesta ${size > 0.6 ? 'unos 2/3' : 'medio'} bote para que paguen manos peores.`);
+      return raiseTo(p.bet + pot * size);
+    }
+    if (strongDraw && n <= 2 && !river) { why.push('Semifarol: puedes ganar ahora o completar después.'); return raiseTo(p.bet + pot * 0.5); }
+    if (h.street === 1 && mine && n === 1 && !wet && eq >= 0.3) { why.push('Subiste tú y la mesa es seca: apuesta de continuación pequeña (un tercio).'); return raiseTo(p.bet + pot * 0.33); }
+    why.push('No hay motivo para apostar: pasa y controla el bote.');
     return out('check');
   }
   why.push(`Para pagar ${fmt(l.toCall)} necesitas el ${pc(need)}.`);
-  if (eq >= (n > 1 ? 0.65 : 0.78) && l.canRaise) { why.push('Mano muy fuerte: sube por valor.'); return raiseTo(h.currentBet * 3); }
-  if (eq >= need + 0.04) { why.push('Los números dan para pagar.'); return out('call'); }
-  if (strongDraw && h.street < 3 && eq >= need - 0.05 && eff > 30) { why.push('Pagas por el proyecto: si ligas puedes cobrar bastante más.'); return out('call'); }
+  const raised = h.raises >= 2;
+  if (l.canRaise && eq >= (n > 1 ? 0.7 : 0.82) + (raised ? 0.05 : 0) && made >= 2) {
+    why.push('Mano muy fuerte: sube por valor.');
+    return raiseTo(spr <= 3 ? l.maxTo : h.currentBet * 3);
+  }
+  /* Margen extra: sin posición o en el river cuesta más cobrar lo que dice la equity */
+  const margin = (river ? 0.06 : 0.03) + (ip ? 0 : 0.03) + (raised ? 0.08 : 0);
+  if (eq >= need + margin) { why.push('Los números dan para pagar.'); return out('call'); }
+  if (strongDraw && !river && !raised && eq >= need - 0.06 && eff > 30) { why.push('Pagas por el proyecto: si ligas puedes cobrar bastante más.'); return out('call'); }
   why.push('No ganas lo suficiente para lo que cuesta: tira.');
   return out('fold');
 }
@@ -469,6 +518,6 @@ function botAction(h, rnd = Math.random) {
 }
 
 const API = { RANKS, SUITS, card, rankOf, suitOf, evaluate, category, CATS, PCT, handKey, percentile, draws,
-  equity, icm, parseLevels, levelAt, levelIndex, doubling, formatLevels, newHand, openStreet, legal, act, potTotal, sidePots, position, openPct, advise, STYLES, botAction };
+  equity, icm, wetness, pushPct, parseLevels, levelAt, levelIndex, doubling, formatLevels, newHand, openStreet, legal, act, potTotal, sidePots, position, openPct, advise, STYLES, botAction };
 if (typeof module !== 'undefined') module.exports = API; else root.Engine = API;
 })(this);
