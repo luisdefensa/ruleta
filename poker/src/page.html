@@ -52,13 +52,13 @@ input[type=checkbox]{width:auto;padding:0;margin-right:4px;vertical-align:middle
 .grid13 div.a-raise{background:var(--accent);color:#111;font-weight:800}.grid13 div.a-allin{background:#d4302b;color:#fff;font-weight:800}
 .grid13 div.a-call{background:#1f9d57;color:#fff;font-weight:800}.grid13 div.a-check{background:#1d6fb8;color:#fff;font-weight:800}.grid13 div.a-fold{color:var(--muted)}
 .legend{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 6px;font-size:12px}.legend span{border-radius:99px;padding:2px 9px;font-weight:800}
-.list{margin-top:8px;font-size:13px}#ranges .row>label{min-width:140px}
+.list{margin-top:8px;font-size:13px}.term{padding:7px 0;border-bottom:1px solid var(--line)}.term:last-child{border:0}.term b{color:var(--accent)}.term .ex{color:var(--muted);font-size:12px}#ranges .row>label{min-width:140px}
 .ok{color:var(--green)}.ko{color:var(--red)}
 @media(max-width:480px){.table{height:clamp(360px,53vh,440px);margin:0 0 6px}
 .seat{width:70px}.plate{border-width:1px;padding:0 2px 1px}.plate .pname{font-size:9px}.plate .pstack{font-size:12px}.cards{height:22px}.seat .card{width:19px;height:26px;font-size:10px}
 .seat.hero{width:100px;margin-top:-12px}.hero .plate .pstack{font-size:14px}.hero .cards{height:34px}.hero .card{width:30px;height:39px;font-size:15px}.tag{font-size:9px;padding:0 5px}.chips{font-size:12px}
 .center .card{width:31px;height:43px;font-size:15px}.gtitle{font-size:15px;margin-bottom:3px}.pot b{font-size:15px}.clock{font-size:11px}
-.app{padding:6px}h1{display:none}.tabs{margin-bottom:5px}.tabs button{padding:6px 9px;font-size:12px}
+.app{padding:6px}h1{display:none}.tabs{margin-bottom:5px;gap:4px}.tabs button{padding:6px 7px;font-size:11px}
 #play .advice{max-height:84px;overflow:auto;padding:6px 8px;margin-bottom:6px;font-size:12px}#play .advice .big{font-size:17px}
 #play .sizes{margin:0 0 6px;gap:4px}#play .sizes button{padding:5px 2px}#play .sizes input{padding:5px}#play .actions button{min-height:44px;font-size:13px}}
 @media(max-width:370px){.seat{width:62px}.table{height:342px}.center .card{width:28px;height:39px;font-size:13px}}
@@ -74,7 +74,7 @@ input[type=checkbox]{width:auto;padding:0;margin-right:4px;vertical-align:middle
 <body><div class="app">
 <h1>♠ Mesa de Entrenamiento</h1>
 <nav class="tabs">
-<button data-tab="setup" class="on">Partida</button><button data-tab="play">Mesa</button><button data-tab="review">Repaso de historial</button><button data-tab="ranges">Tablas</button>
+<button data-tab="setup" class="on">Partida</button><button data-tab="play">Mesa</button><button data-tab="review">Repaso de historial</button><button data-tab="ranges">Tablas</button><button data-tab="words">Diccionario</button>
 </nav>
 
 <section id="setup" class="page on">
@@ -134,6 +134,11 @@ input[type=checkbox]{width:auto;padding:0;margin-right:4px;vertical-align:middle
 <label>Jugadores que hablan después de ti<select id="back"><option value="1">1 (ciega pequeña)</option><option value="2" selected>2 (botón)</option><option value="3">3 (CO)</option><option value="4">4 (HJ)</option><option value="5">5</option><option value="6">6</option><option value="8">7 o más</option></select></label>
 <label>Tu pila en ciegas<input id="rbb" type="number" value="50" min="1"></label>
 </div><h3 id="rtitle"></h3><div class="grid13" id="grid"></div><div class="muted" style="margin-top:6px">Cuando nadie ha subido antes. Arriba a la derecha, mismo palo (s); abajo a la izquierda, distinto palo (o).</div></div>
+</section>
+
+<section id="words" class="page">
+<div class="panel"><b>El póker explicado para empezar</b><input id="search" type="search" placeholder="Busca una palabra: call, limpear, botón…" style="width:100%;margin-top:8px"></div>
+<div id="glossary"></div>
 </section>
 </div>
 <div id="notice" class="hidden"></div>

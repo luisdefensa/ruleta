@@ -647,6 +647,87 @@ function renderRanges() {
 }
 $('back').onchange = $('rbb').oninput = renderRanges;
 
+/* ---------- Diccionario para principiantes: [palabra, qué es, ejemplo] ---------- */
+const WORDS = {
+  'Lo que puedes hacer': [
+    ['Fold · Tirar · No ir', 'Abandonas la mano. No pones nada más.', 'Te reparten 72 y alguien sube: te tiras.'],
+    ['Check · Pasar', 'No apuestas y sigues en la mano. Solo se puede si nadie ha apostado.', 'Sale el flop, nadie apuesta y tú pasas.'],
+    ['Call · Igualar · Pagar', 'Pones lo mismo que ha apostado el otro para seguir.', 'Te apuestan 100: pones 100.'],
+    ['Bet · Apostar', 'El primero que pone fichas después del flop.', 'En el flop nadie ha puesto nada y tú apuestas 60.'],
+    ['Raise · Subir', 'Pones más de lo que han puesto. Los demás tienen que igualar o tirarse.', 'La ciega grande es 20 y subes a 60.'],
+    ['All-in', 'Metes todas tus fichas.', 'Te quedan 200 y los pones todos.'],
+    ['Limp · Limpear', 'Entrar antes del flop solo igualando la ciega grande, sin subir. Quien lo hace es un «limper». Casi siempre es mejor subir o tirarse.', 'Ciegas 10/20 y pones 20 sin subir: has limpeado.'],
+    ['3-bet · Resubir', 'Volver a subir a alguien que ya ha subido. La siguiente subida es el 4-bet.', 'Uno sube a 60 y tú a 180: eso es un 3-bet.'],
+    ['C-bet · Apuesta de continuación', 'Subiste antes del flop y sigues apostando en el flop.', 'Subes, te igualan, sale el flop y apuestas otra vez.'],
+    ['Farol · Semifarol', 'Farol: apuestas sin tener nada para que el otro se tire. Semifarol: aún no tienes nada, pero puedes ligarlo.', 'Apuestas con cuatro cartas del mismo palo: semifarol.']
+  ],
+  'La mesa y las posiciones': [
+    ['Botón (D · BTN)', 'Quien lleva la ficha de repartidor. Después del flop habla el último: es la mejor posición. Rota en cada mano.', 'En el botón puedes jugar más manos.'],
+    ['Ciega pequeña (SB · CP)', 'El jugador a la izquierda del botón. Pone media apuesta obligatoria antes de ver cartas.', 'Con ciegas 10/20, pone 10.'],
+    ['Ciega grande (BB · CG)', 'El siguiente. Pone la apuesta obligatoria entera.', 'Con ciegas 10/20, pone 20.'],
+    ['UTG', 'El primero en hablar antes del flop. La posición más difícil.', 'Aquí juega solo manos fuertes.'],
+    ['HJ y CO', 'Los dos asientos antes del botón. El CO está justo antes.', 'Desde el CO ya puedes abrir más manos.'],
+    ['Posición', 'El orden en que hablas. Hablar después es ventaja: ya sabes lo que han hecho.', ''],
+    ['Heads-up', 'Jugar uno contra uno.', ''],
+    ['Ante', 'Una apuesta pequeña obligatoria que ponen todos en cada mano.', '']
+  ],
+  'Las fases de la mano': [
+    ['Preflop', 'Antes de salir ninguna carta común. Solo tienes tus dos cartas.', ''],
+    ['Flop', 'Las tres primeras cartas comunes.', ''],
+    ['Turn', 'La cuarta carta.', ''],
+    ['River', 'La quinta y última carta.', ''],
+    ['Showdown', 'Se enseñan las cartas y gana la mejor jugada.', '']
+  ],
+  'Fichas y números': [
+    ['Stack · Pila', 'Las fichas que tienes.', ''],
+    ['Ciegas como medida (BB)', 'La pila se cuenta en ciegas grandes.', '500 fichas con ciega de 20 son 25 ciegas.'],
+    ['Bote · Pot', 'Todas las fichas apostadas en la mano.', ''],
+    ['Pot odds · Precio del bote', 'Cuánto pagas comparado con lo que puedes ganar.', 'Bote de 100 y pagas 50: necesitas ganar 1 de cada 3 veces.'],
+    ['Equity', 'Tu probabilidad de ganar la mano.', 'AA contra una mano cualquiera gana un 85%.'],
+    ['Outs', 'Las cartas que te faltan por salir y te arreglan la mano.', 'Con cuatro corazones quedan 9 corazones que te sirven.'],
+    ['Proyecto', 'Te falta una carta para color o escalera.', ''],
+    ['ICM', 'Cuánto valen tus fichas en premios. En torneos, arriesgarlo todo cuesta más de lo que parece.', ''],
+    ['KO · Recompensa', 'Torneos donde cobras por eliminar a un jugador.', '']
+  ],
+  'Las manos y las tablas': [
+    ['s · suited', 'Las dos cartas del mismo palo.', 'AKs: as y rey de corazones.'],
+    ['o · offsuit', 'Las dos cartas de distinto palo.', 'AKo: as de picas y rey de tréboles.'],
+    ['El signo +', 'Esa mano y las mejores de su grupo.', '77+ es de 77 hasta AA. A9s+ es A9s, ATs, AJs, AQs y AKs.'],
+    ['T', 'El diez.', 'T9s es diez y nueve del mismo palo.'],
+    ['Pareja de mano', 'Tus dos cartas son iguales.', '22 es la más baja y AA la más alta.'],
+    ['Kicker', 'La carta que desempata.', 'Los dos tenéis pareja de ases: gana quien tenga la otra carta más alta.']
+  ],
+  'Lo que oirás en cursos y vídeos': [
+    ['HUD', 'Paneles con estadísticas de los rivales sobre la mesa.', ''],
+    ['VPIP', 'En cuántas manos entra alguien poniendo dinero por decisión propia.', 'VPIP 60: entra en muchísimas.'],
+    ['PFR', 'En cuántas manos sube antes del flop.', ''],
+    ['Rango', 'El conjunto de manos que alguien puede tener según lo que ha hecho.', ''],
+    ['Tilt', 'Jugar enfadado o nervioso y decidir mal.', ''],
+    ['Bankroll', 'El dinero que separas solo para jugar.', '']
+  ]
+};
+const plain = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function renderWords() {
+  const q = plain($('search').value.trim()), box = $('glossary');
+  box.textContent = '';
+  for (const [group, list] of Object.entries(WORDS)) {
+    const hits = list.filter(w => !q || plain(w.join(' ')).includes(q));
+    if (!hits.length) continue;
+    const panel = el('div', 'panel');
+    panel.append(el('h3', '', group));
+    hits.forEach(([word, what, example]) => {
+      const t = el('div', 'term');
+      t.append(el('b', '', word), el('div', '', what));
+      if (example) t.append(el('div', 'ex', 'Ejemplo: ' + example));
+      panel.append(t);
+    });
+    box.append(panel);
+  }
+  if (!box.children.length) box.append(el('div', 'panel muted', 'No encuentro esa palabra. Pregúntala en «Tengo una duda».'));
+}
+$('search').oninput = renderWords;
+renderWords();
+
 function show(tab) {
   window.scrollTo(0, 0);
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === tab));
