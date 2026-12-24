@@ -24,3 +24,8 @@ salvo que se copien los reales en «Niveles exactos».
 ## Desarrollo
 
 Editar `src/`, luego `node build.js` y `node --test test/*.test.js`.
+
+## Dudas con IA
+
+El botón «Preguntar» usa Claude cuando la página está publicada como artefacto con la
+capacidad `sample`. Abierta como archivo, copia la pregunta para pegarla en Claude.

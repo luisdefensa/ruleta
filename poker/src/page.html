@@ -4,6 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b1220">
 <title>Mesa de Entrenamiento</title>
+<meta name="claude:search" content="Simulador de póker Texas Hold'em para aprender: juegas manos contra rivales virtuales, ves la jugada recomendada, repasas tus manos y preguntas dudas. Mesa vista desde arriba con botones de No ir, Igualar y Subir.">
 <style>
 :root{--bg:#07101d;--panel:#0e1a2b;--panel2:#122238;--line:#223653;--text:#edf4ff;--muted:#8fa4bf;--accent:#f3a52b;--green:#38d39f;--red:#ef5b67;--blue:#5da9ff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
@@ -16,36 +17,53 @@ button{cursor:pointer;font-weight:700}button:disabled{opacity:.35;cursor:default
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:10px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--muted);flex:1;min-width:100px}
 .muted{color:var(--muted);font-size:12px}
-.table{position:relative;height:clamp(370px,52vh,500px);margin:2px 0 6px}
-.felt{position:absolute;inset:11% 13% 12%;border-radius:45%;background:radial-gradient(#12714f,#0a4532);border:8px solid #2a1d14}
-.center{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);text-align:center;width:72%}
-.seat{position:absolute;transform:translate(-50%,-50%);width:86px;background:var(--panel);border:2px solid var(--line);border-radius:11px;padding:4px;text-align:center;font-size:11px}
-.seat.turn{border-color:var(--accent);box-shadow:0 0 12px var(--accent)}.seat.fold>:not(.tag):not(.dealer){opacity:.4}.seat.fold{border-color:#16243a;background:#0b1422}.seat.hero{width:104px;background:var(--panel2)}
-.seat b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bet{color:var(--accent);font-weight:800}
+.table{position:relative;height:clamp(390px,54vh,540px);margin:2px 0 8px;overflow:hidden;border-radius:14px;
+ background:repeating-radial-gradient(ellipse at 50% 46%,#0000 0 22px,#ffffff0a 23px 25px),radial-gradient(ellipse at 50% 45%,#39414d,#12161d 62%,#05070a)}
+.felt{position:absolute;inset:11% 8% 10%;border-radius:46% / 34%;background:radial-gradient(ellipse at 50% 40%,#9a9ea6,#6d727b 70%,#585d66);border:3px solid #cfd8e6;box-shadow:0 0 0 7px #232933,0 0 0 9px #4a5463,0 10px 30px #000a,inset 0 0 26px #0007}
+.center{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);text-align:center;width:88%;pointer-events:none}
+.gtitle{font:italic 900 19px/1 Arial Narrow,system-ui,sans-serif;text-transform:uppercase;letter-spacing:1px;color:#3f444d;text-shadow:0 1px 0 #ffffff55;margin-bottom:6px}
+.pot{color:#f2f4f8;font-weight:700;font-size:12px;line-height:1.15;text-shadow:0 1px 3px #0008}.pot b{display:block;font-size:19px}
+.clock{position:absolute;top:6px;right:8px;text-align:right;font-weight:800;line-height:1.25;font-size:13px}.clock span{background:#0009;border-radius:99px;padding:0 6px;margin-left:5px;font-size:11px}
+.seat{position:absolute;transform:translate(-50%,-50%);width:92px;text-align:center}
+.cards{height:30px;position:relative;z-index:0;white-space:nowrap;margin-bottom:-4px}.hero .cards{height:42px}
+.plate{position:relative;z-index:1;background:linear-gradient(#2b303c,#171a22);border:2px solid #4d5566;border-radius:11px;padding:1px 4px 2px;line-height:1.2;box-shadow:0 3px 8px #0009}
+.plate .pname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;color:#dfe4ee}
+.plate .pstack{font-size:16px;font-weight:900}.plate .phand{font-size:10px;color:#cfd6e4;border-top:1px solid #ffffff1c}
+.hero{width:112px}.hero .plate{background:linear-gradient(#8b8f9b,#4e525e);border-color:#e3e7f0}
+.seat.turn .plate{border-color:var(--accent);box-shadow:0 0 14px var(--accent)}.seat.fold .plate,.seat.fold .cards{opacity:.45}
+.seat.win .plate{border-color:#f6cf57;background:linear-gradient(#4a3c14,#201a08);box-shadow:0 0 16px #f6cf57}.seat.win .pstack{color:#ffd65a}
+.chips{position:absolute;transform:translate(-50%,-50%);color:#ffd45c;font-weight:900;font-size:15px;text-shadow:0 1px 2px #000,0 0 6px #000;white-space:nowrap}
+.dealer{position:absolute;transform:translate(-50%,-50%);width:19px;height:19px;border-radius:50%;background:radial-gradient(#fff,#b9c0cc);color:#222;font-size:11px;font-weight:900;display:grid;place-items:center;box-shadow:0 1px 4px #000a}
 .tag{position:absolute;top:calc(100% + 2px);left:50%;transform:translateX(-50%);white-space:nowrap;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:800;color:#fff;background:#475569;z-index:2}
-.tag.call{background:#15803d}.tag.raise{background:#c2620c}.tag.allin{background:#c0202c}.tag.check{background:#1d6fb8}.tag.blind{background:#0b1220;color:var(--accent);border:1px solid var(--line)}.dealer{position:absolute;top:-8px;right:-6px;background:#fff;color:#111;border-radius:50%;padding:0 4px;font-size:10px;font-weight:900}
+.dealer.corner{left:auto;right:-8px;top:auto;bottom:2px;transform:none;z-index:3}.tag.blind{background:#0b0e14;color:#ffd45c;border:1px solid #4d5566}
+.tag.call{background:#15803d}.tag.raise{background:#c2620c}.tag.allin{background:#c0202c}.tag.check{background:#1d6fb8}
 .card{display:inline-grid;place-items:center;width:26px;height:36px;margin:1px;border-radius:5px;background:#fff;color:#111;font-weight:900;font-size:13px;line-height:1;vertical-align:middle}
 .card.h{color:#d4202f}.card.d{color:#1565c0}.card.c{color:#12803f}.card.back{background:repeating-linear-gradient(45deg,#8b2430,#8b2430 3px,#6d1b25 3px,#6d1b25 6px)}
-.hero .card,.center .card{width:34px;height:47px;font-size:17px}.hero .card{width:31px;height:42px;font-size:15px}
+.hero .card{width:36px;height:48px;font-size:18px}.center .card{width:40px;height:56px;font-size:20px}
 input[type=checkbox]{width:auto;padding:0;margin-right:4px;vertical-align:middle}
 .advice{border-left:4px solid var(--accent)}.advice .big{font-size:22px;font-weight:900}
-.actions{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.actions button{min-height:50px;font-size:15px}
-.fold{color:#ffb4bb}.sizes{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap}.sizes button{flex:1;padding:7px 4px;font-size:12px}
+.actions{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.actions button{min-height:50px;font-size:14px;line-height:1.2;text-transform:uppercase;white-space:pre-line;color:#fff;background:linear-gradient(#e0433c,#a8221f);border-color:#f0635b;padding:5px}
+.actions button:disabled{opacity:1;background:#3f1413;border-color:#5a1f1d;color:#a97a78}.sizes{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap}.sizes button{flex:1;padding:7px 4px;font-size:12px}
 .sizes input{width:100%}
 .log{max-height:160px;overflow:auto;font-size:12px;color:var(--muted)}
 .players{display:grid;grid-template-columns:62px 1fr 110px 80px;gap:5px;align-items:center}.players input,.players select{min-width:0;width:100%;padding:7px}
 .grid13{display:grid;grid-template-columns:repeat(13,1fr);gap:2px}.grid13 div{aspect-ratio:1;display:grid;place-items:center;font-size:clamp(7px,2.1vw,12px);background:var(--panel2);border-radius:3px}
 .grid13 div.in{background:var(--accent);color:#111;font-weight:800}
 .ok{color:var(--green)}.ko{color:var(--red)}
-@media(max-width:480px){.table{height:clamp(350px,52vh,430px);margin:0 0 6px}.felt{inset:11% 12% 12%}
-.seat{width:70px;font-size:9px;line-height:1.2;padding:2px;border-width:1px}.seat.hero{width:96px;margin-top:-18px}.tag{font-size:9px;padding:0 5px}.seat .card{width:17px;height:23px;font-size:9px}.hero .card{width:28px;height:36px;font-size:14px}.bet{min-height:11px}
-.center .card{width:28px;height:39px;font-size:14px}
+@media(max-width:480px){.table{height:clamp(360px,53vh,440px);margin:0 0 6px}
+.seat{width:70px}.plate{border-width:1px;padding:0 2px 1px}.plate .pname{font-size:9px}.plate .pstack{font-size:12px}.cards{height:22px}.seat .card{width:19px;height:26px;font-size:10px}
+.seat.hero{width:100px;margin-top:-12px}.hero .plate .pstack{font-size:14px}.hero .cards{height:34px}.hero .card{width:30px;height:39px;font-size:15px}.tag{font-size:9px;padding:0 5px}.chips{font-size:12px}
+.center .card{width:31px;height:43px;font-size:15px}.gtitle{font-size:15px;margin-bottom:3px}.pot b{font-size:15px}.clock{font-size:11px}
 .app{padding:6px}h1{display:none}.tabs{margin-bottom:5px}.tabs button{padding:6px 9px;font-size:12px}
 #play .advice{max-height:84px;overflow:auto;padding:6px 8px;margin-bottom:6px;font-size:12px}#play .advice .big{font-size:17px}
-@media(max-width:370px){.seat{width:64px}.table{height:342px}}
-#play .sizes{margin:0 0 6px;gap:4px}#play .sizes button{padding:5px 2px}#play .sizes input{padding:5px}#play .actions button{min-height:44px}}
+#play .sizes{margin:0 0 6px;gap:4px}#play .sizes button{padding:5px 2px}#play .sizes input{padding:5px}#play .actions button{min-height:44px;font-size:13px}}
+@media(max-width:370px){.seat{width:62px}.table{height:342px}.center .card{width:28px;height:39px;font-size:13px}}
 #play .row>label{flex:0 0 auto;flex-direction:row;align-items:center;min-width:0}
+.app{padding-top:max(6px,env(safe-area-inset-top));padding-bottom:max(10px,env(safe-area-inset-bottom))}
+.short{font-size:13px}button.link{background:none;border:0;color:var(--blue);padding:4px 0;font-size:12px;margin-right:10px}
+.lesson{font-size:12px;color:var(--muted)}textarea{width:100%;font:inherit;color:var(--text);background:#0a1525;border:1px solid var(--line);border-radius:9px;padding:8px;margin:6px 0}
+.answer{white-space:pre-wrap;margin:4px 0 8px}.answers{margin-top:8px}
+#play .advice.open{max-height:none}#notice{position:fixed;left:10px;right:10px;bottom:14px;z-index:20;background:var(--accent);color:#111;font-weight:800;border-radius:10px;padding:10px;text-align:center}
 .hidden{display:none!important}
 </style>
 </head>
@@ -108,6 +126,7 @@ input[type=checkbox]{width:auto;padding:0;margin-right:4px;vertical-align:middle
 </div><h3 id="rtitle"></h3><div class="grid13" id="grid"></div><div class="muted" style="margin-top:6px">Cuando nadie ha subido antes. Arriba a la derecha, mismo palo (s); abajo a la izquierda, distinto palo (o).</div></div>
 </section>
 </div>
+<div id="notice" class="hidden"></div>
 <script>/*ENGINE*/</script>
 <script>/*HISTORY*/</script>
 <script>/*APP*/</script>

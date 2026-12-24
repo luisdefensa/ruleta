@@ -21,13 +21,18 @@ const longer = text => E.formatLevels(E.doubling(E.parseLevels(text), 28));
 PRESETS.trident.levels = longer(PRESETS.trident.levels + ', 20/40/5@2.5');
 PRESETS.spaceko.levels = longer(PRESETS.spaceko.levels);
 PRESETS.pro.levels = longer(PRESETS.pro.levels);
+function notify(text) {
+  const n = $('notice');
+  n.textContent = text; n.classList.remove('hidden');
+  clearTimeout(n.timer); n.timer = setTimeout(() => n.classList.add('hidden'), 4000);
+}
 const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sin almacenamiento */ } };
 let cfg = load('mesaCfg') || { mode: 'cash', tname: '', ...PRESETS.cash, people: [] };
 cfg = { ...(PRESETS[cfg.mode] || PRESETS.cash), ...cfg };
 let saved = load('mesaEstructuras') || {};
 let score = load('mesaScore') || { ok: 0, total: 0 };
-let game = null, hand = null, advice = null, timer = null, feedback = '';
+let game = null, hand = null, advice = null, timer = null, feedback = null, hold = false, shown = null;
 
 /* ---------- Dinero ---------- */
 const unitOf = money => money ? 100 : 1;
@@ -71,8 +76,8 @@ function renderSaved() {
 }
 $('save').onclick = () => {
   const name = (cfg.tname || '').trim();
-  if (!name) return alert('Escribe primero el nombre del torneo.');
-  if (E.parseLevels(cfg.levels) === null) return alert('Revisa los niveles: formato 10/20, 15/30, 100/200/25');
+  if (!name) return notify('Escribe primero el nombre del torneo.');
+  if (E.parseLevels(cfg.levels) === null) return notify('Revisa los niveles: formato 10/20, 15/30, 100/200/25');
   const { people, ...data } = cfg;
   saved[name] = data; store('mesaEstructuras', saved); renderSaved(); $('saved').value = name;
 };
@@ -86,9 +91,9 @@ $('saved').onchange = () => {
 function start() {
   const money = cfg.mode === 'cash', u = unitOf(money);
   const levels = money ? [] : E.parseLevels(cfg.levels);
-  if (levels === null) return alert('Revisa los niveles: formato 10/20, 15/30, 100/200/25');
+  if (levels === null) return notify('Revisa los niveles: formato 10/20, 15/30, 100/200/25');
   if (levels.length) { cfg.sb = levels[0].sb; cfg.bb = levels[0].bb; cfg.ante = levels[0].ante; }
-  if (!(cfg.sb > 0) || !(cfg.bb >= cfg.sb) || !(cfg.stack > 0)) return alert('Revisa las ciegas y la pila inicial.');
+  if (!(cfg.sb > 0) || !(cfg.bb >= cfg.sb) || !(cfg.stack > 0)) return notify('Revisa las ciegas y la pila inicial.');
   const players = [];
   for (let i = 0; i < cfg.count; i++) {
     const p = person(i);
@@ -126,7 +131,7 @@ function saveHand() {
   store(HIST_KEY, history_);
   renderSource();
 }
-function deal(keep = '') {
+function deal(keep = null) {
   clearTimeout(timer);
   if (game.n) {
     do game.button = (game.button + 1) % game.players.length; while (game.players[game.button].stack <= 0);
@@ -152,7 +157,7 @@ function deal(keep = '') {
   hand.meta = { button: game.button, sb: game.sb, bb: game.bb, ante: game.ante, money: game.money, hero: 0, posts,
     players: before, mode: $('mode').selectedOptions[0].text };
   hand.advice = [];
-  feedback = keep && 'Mano anterior: ' + keep.replace(/^Mano anterior: /, ''); advice = null;
+  feedback = keep && { ...keep, previous: true }; advice = null; hold = false; shown = null;
   step();
 }
 function step() {
@@ -161,7 +166,7 @@ function step() {
     hand.players.forEach((p, i) => game.players[i].stack = p.stack);
     saveHand();
     // Se ve el resultado unos segundos y se reparte sola
-    if (!gameOver()) timer = setTimeout(() => deal(feedback), 3000);
+    if (!gameOver() && !hold) timer = setTimeout(() => deal(feedback), 3000);
   } else if (hand.toAct === 0) {
     advice = E.advise(hand, { payouts: game.payouts, fmt: fmtFor(game.money) });
   } else {
@@ -172,13 +177,16 @@ function step() {
 function heroAct(type, to) {
   if (!advice) return;
   const { action, to: aTo, toCall, equity, need, pos, why } = advice;
-  hand.advice.push({ action, to: aTo, toCall, equity, need, pos, why });
+  const extra = { pot: advice.pot, eff: advice.eff, street: hand.street };
+  hand.advice.push({ action, to: aTo, toCall, equity, need, pos, why, ...extra });
   if ($('student').checked) {
     const good = matches(type, advice.action);
     score.total++; if (good) score.ok++; store('mesaScore', score);
-    feedback = (good ? '✔ Bien. ' : '✘ Yo habría hecho otra cosa. ') + 'Jugada recomendada: ' + label(advice, fmtFor(game.money)) + '. ' + advice.why.join(' ');
+    const fmt = fmtFor(game.money), did = ({ fold: 'tirar', check: 'pasar', call: 'igualar', raise: 'subir' })[type];
+    feedback = { a: { ...advice, street: hand.street }, ok: good, verdict: good ? '✔ Bien' : '✘ Yo habría hecho otra cosa',
+      context: handContext(hand, 0, fmt, advice, did, hand.meta.mode) };
   }
-  advice = null;
+  advice = null; hold = false;
   E.act(hand, type, to);
   if (type === 'fold') return nextAfterFold();
   step();
@@ -189,7 +197,7 @@ function nextAfterFold() {
   while (!hand.done) { const [a, to] = E.botAction(hand); E.act(hand, a, to); }
   hand.players.forEach((p, i) => game.players[i].stack = p.stack);
   saveHand();
-  if (gameOver()) return render();
+  if (gameOver() || hold) return render();
   deal(feedback);
 }
 const matches = (did, should) => did === should || (did === 'check' && should === 'fold');
@@ -214,59 +222,200 @@ function actionTag(x, fmt, wasBet) {
     : x.type === 'call' ? 'Iguala ' + fmt(x.amount) : (wasBet ? 'Apuesta ' : 'Sube a ') + fmt(x.to);
   return el('div', 'tag ' + (x.allIn ? 'allin' : x.type), text);
 }
-function drawTable(box, h, hero, fmt, reveal) {
+/* Jugada que llevas, como la muestra la placa: «Pareja: 7» */
+function handName(cards, board) {
+  const v = E.evaluate(cards.concat(board)), cat = E.category(v);
+  const top = Math.floor(v / Math.pow(15, 4)) % 15;
+  const r = E.RANKS[top - 2].replace('T', '10');
+  const name = E.CATS[cat][0].toUpperCase() + E.CATS[cat].slice(1);
+  return name + ': ' + r;
+}
+/* Posición en la mesa (% de ancho y alto). Con 2 o 3 jugadores, como en la mesa de tres. */
+function seatSpot(k, n, narrow) {
+  if (n === 3) return [[30, 87], [14, 34], [86, 34]][k];
+  if (n === 2) return [[30, 87], [50, 14]][k];
+  if (!k) return [50, 89];
+  const deg = n >= 7 ? 146 + (k - 1) * 248 / (n - 2) : 90 + k * 360 / n, a = deg * Math.PI / 180;
+  return [50 + Math.cos(a) * (narrow ? 39 : 42), 50 + Math.sin(a) * 39];
+}
+function drawTable(box, h, hero, fmt, reveal, info = {}) {
   box.textContent = '';
   box.append(el('div', 'felt'));
   const mid = el('div', 'center'), board = el('div');
   h.board.forEach(c => board.append(cardEl(c)));
-  mid.append(el('div', 'muted', STREETS[h.street]), board, el('div', 'bet', 'Bote ' + fmt(E.potTotal(h))));
-  if (h.done && h.winners.length) mid.append(el('div', '', h.winners.map(w => h.players[w.seat].name + ' gana ' + fmt(w.amount) + (w.hand ? ' (' + w.hand + ')' : '')).join(' · ')));
+  const pot = el('div', 'pot', 'Bote total');
+  pot.append(el('b', '', fmt(E.potTotal(h))));
+  mid.append(el('div', 'gtitle', info.title || ''), pot, board);
+  if (h.done && h.winners.length) mid.append(el('div', 'pot', h.winners.map(w => h.players[w.seat].name + ' gana ' + fmt(w.amount) + (w.hand ? ' (' + w.hand + ')' : '')).join(' · ')));
   box.append(mid);
-  const n = h.players.length, last = lastActions(h);
-  /* Primera apuesta de cada calle tras el flop: es «apuesta», no «subida» */
+  const clock = el('div', 'clock');
+  if (info.level) {
+    const top = el('div', '', 'Niv. ' + info.level);
+    if (info.left != null) top.append(el('span', 'left', info.left));
+    clock.append(top);
+  }
+  clock.append(el('div', '', info.blinds || ''));
+  box.append(clock);
+  const n = h.players.length, last = lastActions(h), narrow = box.clientWidth < 500;
   const opening = new Set();
   let opened = -1;
   h.log.forEach(x => { if (!x.cards && x.type === 'raise' && x.street > 0 && opened !== x.street) { opened = x.street; opening.add(x); } });
+  const at = (cls, x, y, text) => { const e = el('div', cls, text); e.style.left = x + '%'; e.style.top = y + '%'; box.append(e); return e; };
   h.players.forEach((p, i) => {
-    const k = (i - hero + n) % n;
-    // En mesas llenas se deja más hueco junto a tu asiento
-    const deg = k && n >= 7 ? 146 + (k - 1) * 248 / (n - 2) : 90 + k * 360 / n, a = deg * Math.PI / 180;
-    const s = el('div', 'seat' + (k === 0 ? ' hero' : '') + (h.toAct === i && !h.done ? ' turn' : '') + (p.folded ? ' fold' : ''));
-    s.style.left = `calc(50% + ${Math.cos(a) * 50}% - ${Math.cos(a) * (k ? 44 : 54)}px)`;
-    s.style.top = `${50 + Math.sin(a) * 42}%`;
-    const name = el('b', '', p.name);
-    if (i === h.button) s.append(el('span', 'dealer', 'D'));
-    const cards = el('div');
-    if (!p.out && !p.folded) {
+    const k = (i - hero + n) % n, [x, y] = seatSpot(k, n, narrow);
+    const won = h.done ? h.winners.filter(w => w.seat === i).reduce((s, w) => s + w.amount, 0) : 0;
+    const s = at('seat' + (k === 0 ? ' hero' : '') + (h.toAct === i && !h.done ? ' turn' : '') + (p.folded ? ' fold' : '') + (won ? ' win' : ''), x, y);
+    const cards = el('div', 'cards');
+    if (!p.out && (!p.folded || k === 0)) {
       const vis = k === 0 || (reveal && reveal(i));
       for (let c = 0; c < 2; c++) cards.append(cardEl(vis ? (p.cards[c] ?? (p.shown || [])[c]) : null));
     }
-    s.append(name, cards, el('div', '', p.out ? 'eliminado' : fmt(p.stack)));
+    const plate = el('div', 'plate');
+    plate.append(el('div', 'pname', p.name), el('div', 'pstack', p.out ? '—' : won ? '+' + fmt(won) : fmt(p.stack)));
+    if (k === 0 && !p.out && p.cards.length === 2) plate.append(el('div', 'phand', handName(p.cards, h.board)));
+    s.append(cards, plate);
     if (last[i]) s.append(actionTag(last[i], fmt, opening.has(last[i])));
-    else if (p.bet) s.append(el('div', 'tag blind', (i === h.bbSeat ? 'CG ' : i === h.sbSeat ? 'CP ' : '') + fmt(p.bet)));
-    box.append(s);
+    /* Fichas apostadas y repartidor, entre el jugador y el centro */
+    const toward = f => [x + (50 - x) * f, y + (48 - y) * f];
+    /* En mesas de 2-3 hay sitio para las fichas delante; en las llenas van bajo la placa */
+    if (n <= 3) {
+      /* Laterales como en la mesa de tres: repartidor al lado de la placa, fichas debajo */
+      const side = x < 50 ? 1 : -1;
+      const chips = !k || x === 50 ? toward(0.4) : [x + side * 6, y + 13];
+      const disc = !k ? [x + 20, y - 7] : x === 50 ? [x - 17, y + 6] : [x + side * 17, y + 1];
+      if (p.bet && !h.done && !(last[i] && k)) at('chips', chips[0] + (k ? 0 : 8), chips[1], fmt(p.bet));
+      if (i === h.button) at('dealer', disc[0], disc[1], 'D');
+    } else {
+      if (p.bet && !h.done && !last[i]) s.append(el('div', 'tag blind', (i === h.bbSeat ? 'CG ' : i === h.sbSeat ? 'CP ' : '') + fmt(p.bet)));
+      if (i === h.button) s.append(el('span', 'dealer corner', 'D'));
+    }
   });
 }
-function adviceBox(box, a, fmt, extra) {
+/* ---------- Explicación: resumen, detalle y dudas ---------- */
+let sample = null;
+if (window.claude && window.claude.use) window.claude.use('sample').then(s => { sample = s; }, () => {});
+const cardText = c => E.RANKS[E.rankOf(c) - 2].replace('T', '10') + SYM[E.suitOf(c)];
+
+/* Lo que conviene aprender de esta situación */
+function lessons(a) {
+  const out = [];
+  if (a.toCall) out.push(`Precio del bote: pagas para ganar lo que hay, así que necesitas ganar al menos el ${Math.round(a.need * 100)}% de las veces. Tú ganas el ${Math.round(a.equity * 100)}%.`);
+  if (a.street === 0) {
+    out.push('Posición: cuantos menos jugadores hablen detrás de ti, con más manos puedes entrar.');
+    if (a.eff <= 12) out.push('Con 12 ciegas o menos, piensa en all-in o fuera: subir un poco y retirarte sale caro.');
+  } else {
+    out.push('Después del flop pregúntate: ¿me pagan manos peores si apuesto? ¿se retiran manos mejores? Si no pasa ninguna, pasa.');
+    out.push('Regla rápida: cada carta que te sirve vale un 4% con dos cartas por salir y un 2% con una.');
+  }
+  return out;
+}
+/* Resumen de la mano para que la IA pueda responder */
+function handContext(h, hero, fmt, a, did, title) {
+  const acts = h.log.map(x => x.cards ? '[' + STREETS[x.street] + ']' : h.players[x.seat].name + ' ' + ({ fold: 'tira', check: 'pasa', call: 'iguala ' + fmt(x.amount), raise: 'sube a ' + fmt(x.to) })[x.type]).join('; ');
+  return [`Modalidad: ${title}. Ciegas ${fmt(h.sb)}/${fmt(h.bb)}${h.ante ? ', ante ' + fmt(h.ante) : ''}. ${h.players.filter(p => !p.out).length} jugadores.`,
+    `Mis cartas: ${h.players[hero].cards.map(cardText).join(' ')}. Mesa: ${h.board.map(cardText).join(' ') || 'sin cartas aún'}. Mi posición: ${a.pos}.`,
+    `Bote ${fmt(a.pot)}. Para igualar: ${fmt(a.toCall)}. Pila efectiva: ${Math.round(a.eff)} ciegas.`,
+    `Acciones: ${acts || 'ninguna todavía'}.`,
+    `La app recomienda: ${label(a, fmt)}. Motivos: ${a.why.join(' ')} Ganas estimado ${Math.round(a.equity * 100)}%.`,
+    did ? 'Yo hice: ' + did + '.' : ''].join('\n');
+}
+const COACH = 'Eres un profesor de póker (Texas Hold\'em sin límite). Ayudas a aprender sobre manos de un simulador o ya terminadas. ' +
+  'Responde en español de España, cercano y claro, sin jerga sin explicar, en menos de 150 palabras y con un ejemplo si ayuda. ' +
+  'La recomendación de la app sale de reglas sencillas: si la ves equivocada o discutible, dilo claramente. ' +
+  'No inventes datos. Si la duda es sobre una mano real que se está jugando ahora mismo, no aconsejes y explica que solo repasas manos terminadas.';
+
+function askBox(context) {
+  const wrap = el('div'), input = el('textarea'), send = el('button', 'primary', sample ? 'Preguntar' : 'Copiar para preguntar a Claude');
+  const out = el('div', 'answers'), turns = [];
+  input.rows = 2; input.placeholder = 'Escribe tu duda sobre esta mano…';
+  send.onclick = async () => {
+    const q = input.value.trim();
+    if (!q) return input.focus();
+    const first = `${COACH}\n\nLa mano:\n${context}\n\nMi duda: `;
+    if (!sample) {
+      try { await navigator.clipboard.writeText(first + q); send.textContent = 'Copiado: pégalo en Claude'; }
+      catch (e) { out.textContent = first + q; }
+      return;
+    }
+    send.disabled = true;
+    const ask = el('div', 'muted', 'Tú: ' + q), ans = el('div', 'answer', 'Pensando…');
+    out.append(ask, ans); input.value = '';
+    const messages = turns.concat({ role: 'user', content: turns.length ? q : first + q });
+    try {
+      const res = await sample(messages, { cache: false, onText: ({ text }) => { ans.textContent = text; } });
+      ans.textContent = res.text;
+      turns.push(messages[messages.length - 1], { role: 'assistant', content: res.text });
+    } catch (e) {
+      ans.textContent = e.code === 'rate_limited' ? 'Has hecho muchas preguntas seguidas. Espera un poco.' : 'La IA no está disponible ahora mismo.';
+    }
+    send.disabled = false;
+  };
+  wrap.append(input, send, out);
+  return wrap;
+}
+/* o: {head, verdict, ok, context, onOpen} */
+function adviceBox(box, a, fmt, o = {}) {
   box.textContent = '';
+  if (o.verdict) box.append(el('div', o.ok ? 'ok' : 'ko', o.verdict));
   box.append(el('div', 'big', label(a, fmt)));
-  box.append(el('div', 'muted', `Ganas ${Math.round(a.equity * 100)}%` + (a.toCall ? ` · necesitas ${Math.round(a.need * 100)}%` : '') + ` · posición ${a.pos}`));
-  a.why.forEach(w => box.append(el('div', '', w)));
-  if (extra) box.append(extra);
+  box.append(el('div', 'short', a.why[a.why.length - 1]));
+  const more = el('div', 'hidden'), toggle = el('button', 'link', 'Ver detalle ▾'), doubt = el('button', 'link', 'Tengo una duda');
+  more.append(el('div', 'muted', `Ganas ${Math.round(a.equity * 100)}%` + (a.toCall ? ` · necesitas ${Math.round(a.need * 100)}%` : '') + ` · posición ${a.pos}`));
+  a.why.slice(0, -1).forEach(w => more.append(el('div', '', w)));
+  more.append(el('b', '', 'Para mejorar'));
+  lessons(a).forEach(t => more.append(el('div', 'lesson', '• ' + t)));
+  const chat = el('div', 'hidden');
+  chat.append(askBox(o.context || ''));
+  const opened = () => {
+    const open = !more.classList.contains('hidden') || !chat.classList.contains('hidden');
+    box.classList.toggle('open', open);
+    if (o.onOpen) o.onOpen(open);
+  };
+  toggle.onclick = () => { toggle.textContent = more.classList.toggle('hidden') ? 'Ver detalle ▾' : 'Ocultar detalle ▴'; opened(); };
+  doubt.onclick = () => { chat.classList.toggle('hidden'); opened(); };
+  const bar = el('div', 'row'); bar.append(toggle, doubt);
+  box.append(bar, more, chat);
+}
+
+/* Cuenta atrás hasta el siguiente nivel */
+function timeLeft() {
+  if (game.money || !(cfg.levelMin > 0)) return null;
+  const elapsed = (Date.now() - game.t0) / 60000;
+  const current = E.levelIndex(elapsed, game.levels, cfg.levelMin);
+  let end = 0;
+  for (let k = 0; k <= current; k++) end += (game.levels[k] && game.levels[k].min) || cfg.levelMin;
+  const sec = Math.max(0, Math.ceil((end - elapsed) * 60));
+  return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+}
+setInterval(() => {
+  const span = document.querySelector('#table .clock .left');
+  if (span && game) span.textContent = timeLeft();
+}, 1000);
+/* Si estás leyendo el detalle o preguntando, la mano espera */
+function onOpen(open) {
+  if (open) { hold = true; if (hand.done) { clearTimeout(timer); render(); } }
 }
 function render() {
   const fmt = fmtFor(game.money);
   $('info').textContent = `${$('mode').selectedOptions[0].text}${cfg.tname ? ' · ' + cfg.tname : ''} · mano ${game.n}${game.money ? '' : ' · nivel ' + (game.level + 1)} · ciegas ${fmt(game.sb)}/${fmt(game.bb)}${game.ante ? ' · ante ' + fmt(game.ante) : ''}`;
-  drawTable($('table'), hand, 0, fmt, i => hand.done && hand.showdown && !hand.players[i].folded);
+  drawTable($('table'), hand, 0, fmt, i => hand.done && hand.showdown && !hand.players[i].folded,
+    { title: $('mode').selectedOptions[0].text, level: game.money ? 0 : game.level + 1, left: timeLeft(), blinds: fmt(game.sb) + '-' + fmt(game.bb) + (game.ante ? ' · ante ' + fmt(game.ante) : '') });
   const adv = $('advice'), student = $('student').checked;
-  adv.classList.toggle('hidden', !(advice && !student) && !feedback);
-  if (advice && !student) adviceBox(adv, advice, fmt);
-  else { adv.textContent = feedback; }
+  const live = advice && !student, data = live ? advice : feedback;
+  adv.classList.toggle('hidden', !data);
+  if (data !== shown) {
+    shown = data; adv.classList.remove('open');
+    if (live) adviceBox(adv, { ...advice, street: hand.street }, fmt, { context: handContext(hand, 0, fmt, advice, '', hand.meta.mode), onOpen });
+    else if (feedback) adviceBox(adv, feedback.a, fmt, { verdict: (feedback.previous ? 'Mano anterior · ' : '') + feedback.verdict, ok: feedback.ok, context: feedback.context, onOpen });
+  }
   const c = $('controls'); c.textContent = '';
   if (hand.done) {
     if (gameOver()) {
       const b = el('button', 'primary', hand.players[0].stack > 0 ? '¡Has ganado! Nueva partida' : 'Eliminado. Nueva partida');
       b.style.width = '100%'; b.onclick = start; c.append(b);
+    } else if (hold) {
+      const b = el('button', 'primary', 'Siguiente mano');
+      b.style.width = '100%'; b.onclick = () => deal(); c.append(b);
     } else c.append(el('div', 'muted', 'Repartiendo la siguiente mano…'));
   } else if (hand.toAct === 0) {
     const l = E.legal(hand), pot = E.potTotal(hand), p = hand.players[0];
@@ -275,7 +424,7 @@ function render() {
       const sizes = el('div', 'sizes'), u = unitOf(game.money);
       input = el('input'); input.type = 'number'; input.step = 'any';
       const set = v => input.value = Math.max(l.minTo, Math.min(l.maxTo, Math.round(v))) / u;
-      set(l.minTo);
+      set(advice && advice.action === 'raise' && !$('student').checked ? advice.to : l.minTo);
       const base = hand.currentBet, after = pot + l.toCall;
       for (const [t, v] of [['Mín', l.minTo], ['½ bote', base + after / 2], ['⅔ bote', base + after * 2 / 3], ['Bote', base + after], ['All-in', l.maxTo]]) {
         const b = el('button', '', t); b.onclick = () => set(v); sizes.append(b);
@@ -284,10 +433,20 @@ function render() {
     }
     const row = el('div', 'actions');
     const btn = (t, cls, fn, off) => { const b = el('button', cls, t); b.onclick = fn; b.disabled = !!off; row.append(b); };
-    btn('Tirar', 'fold', () => heroAct('fold'), l.canCheck);
-    btn(l.canCheck ? 'Pasar' : 'Igualar ' + fmt(l.toCall), '', () => heroAct(l.canCheck ? 'check' : 'call'));
-    btn(hand.currentBet ? 'Subir' : 'Apostar', 'primary', () => heroAct('raise', Math.round(Number(input.value) * unitOf(game.money))), !l.canRaise);
+    btn('No ir', 'fold', () => heroAct('fold'), l.canCheck);
+    btn(l.canCheck ? 'Pasar' : fmt(l.toCall) + '\nIgualar', 'mid', () => heroAct(l.canCheck ? 'check' : 'call'));
+    btn('Subir', 'up', () => heroAct('raise', Math.round(Number(input.value) * unitOf(game.money))), !l.canRaise);
     c.append(row);
+    if (l.canRaise) {
+      const up = row.lastChild, verb = hand.currentBet ? 'Subir a' : 'Apostar';
+      const relabel = () => {
+        const v = Math.round(Number(input.value) * unitOf(game.money));
+        up.textContent = v >= l.maxTo ? 'All-in\n' + verb + ' ' + fmt(l.maxTo) : verb + '\n' + fmt(Math.max(l.minTo, v));
+      };
+      input.oninput = relabel;
+      c.querySelectorAll('.sizes button').forEach(b => b.addEventListener('click', relabel));
+      relabel();
+    }
     if (p.stack <= 0) c.textContent = '';
   }
   $('score').textContent = score.total ? `Modo alumno: ${score.ok} de ${score.total} aciertos (${Math.round(score.ok / score.total * 100)}%)` : '';
@@ -322,12 +481,16 @@ function openHand(i) {
 }
 function renderFrame() {
   const x = hands[cur], f = frames[frame], fmt = fmtFor(x.money);
-  drawTable($('rtable'), f.state, x.hero, fmt, i => !!x.players[i].shown && frame === frames.length - 1);
+  drawTable($('rtable'), f.state, x.hero, fmt, i => !!x.players[i].shown && frame === frames.length - 1,
+    { title: x.mode || 'Historial', blinds: fmt(x.sb) + '-' + fmt(x.bb) + (x.ante ? ' · ante ' + fmt(x.ante) : '') });
   $('prevStep').disabled = !frame; $('nextStep').disabled = frame === frames.length - 1;
   const box = $('radvice');
   if (f.advice) {
     const same = matches(f.ev.type, f.advice.action);
-    adviceBox(box, f.advice, fmt, el('div', same ? 'ok' : 'ko', (same ? '✔ ' : '✘ ') + 'Lo que hiciste → ' + f.text));
+    box.classList.remove('open');
+    adviceBox(box, { pot: E.potTotal(f.state), eff: f.state.players[x.hero].stack / x.bb, street: f.state.street, ...f.advice }, fmt,
+      { verdict: (same ? '✔ ' : '✘ ') + 'Lo que hiciste → ' + f.text, ok: same,
+        context: handContext(f.state, x.hero, fmt, { pot: E.potTotal(f.state), eff: f.state.players[x.hero].stack / x.bb, ...f.advice }, f.text, x.mode || 'historial de Winamax') });
   } else box.textContent = f.text;
 }
 function heroStats(list) {
@@ -392,7 +555,12 @@ function openMine() {
 $('mine').onclick = openMine;
 $('onlyBad').onchange = openMine;
 $('wipe').onclick = () => {
-  if (!confirm('¿Borrar todas tus manos de entrenamiento?')) return;
+  const b = $('wipe');
+  if (b.textContent !== '¿Seguro? Pulsa otra vez') {
+    b.textContent = '¿Seguro? Pulsa otra vez';
+    return setTimeout(() => b.textContent = 'Borrar', 3000);
+  }
+  b.textContent = 'Borrar';
   history_ = []; store(HIST_KEY, history_); renderSource(); openList([]);
 };
 $('files').onchange = async () => {
@@ -427,6 +595,7 @@ function show(tab) {
   window.scrollTo(0, 0);
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === tab));
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  if (tab === 'play' && hand) render();
 }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => show(b.dataset.tab));
 $('start').onclick = start;
